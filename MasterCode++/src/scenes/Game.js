@@ -42,7 +42,7 @@ export class Game extends Phaser.Scene {
             fontFamily: 'Georgia', fontSize: '17px', color: '#fff5dc', stroke: '#302319', strokeThickness: 3
         }).setDepth(8);
         this.add.text(w - 30, h - 42, 'ESC: menu', { fontFamily: 'Georgia', fontSize: '17px', color: '#fff5dc' }).setOrigin(1, 0).setDepth(8)
-            .setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('Start'));
+            .setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('Start', { screen: 3 }));
 
         this.landmarks = [];
         if (this.progress.level === 1) {
@@ -119,12 +119,12 @@ export class Game extends Phaser.Scene {
         this.prompt.setText(nearby ? `E  ·  ${nearby.label}` : '');
         if (Phaser.Input.Keyboard.JustDown(this.keys.E) && nearby) this.interact(nearby.kind);
         if (Phaser.Input.Keyboard.JustDown(this.keys.P)) this.showProgress();
-        if (Phaser.Input.Keyboard.JustDown(this.keys.ESC)) this.scene.start('Start');
+        if (Phaser.Input.Keyboard.JustDown(this.keys.ESC)) this.scene.start('Start', { screen: 3 });
     }
 
     interact(kind) {
         if (kind === 'home') return this.enterLevel(1);
-        if (kind === 'shop') return this.startQuiz(1);
+        if (kind === 'shop') return this.openShop();
         if (kind === 'deer') return this.buyKijang();
         if (kind === 'road' && this.progress.level === 1) {
             if (!this.progress.kijang) return this.message('You need a ride first', 'Earn 50 coins from the quiz and buy a kijang in the village.');
@@ -157,6 +157,8 @@ export class Game extends Phaser.Scene {
     startQuiz(level) {
         if (this.progress.completed.includes(level)) return this.message('Level complete', level === 1 ? 'You passed the quiz. Buy a kijang to continue your journey.' : 'Tok Wak has given you the Bunga Melur.');
         const questions = QUIZZES[level];
+        this.activeQuizLevel = level;
+        this.designBackgroundPage = level === 1 ? 17 : 21;
         this.busy = true;
         let index = 0, score = 0;
         const ask = () => {
@@ -172,18 +174,27 @@ export class Game extends Phaser.Scene {
         ask();
     }
 
+    openShop() {
+        this.choiceDialog('The Pointer Shop', 'Welcome, adventurer. Take the pointer quiz to earn coins, or ask the trader about a Kijang.', [
+            { label: 'Take the pointer quiz', onClick: () => this.startQuiz(1) },
+            { label: 'Browse the Kijang', onClick: () => this.buyKijang() },
+            { label: 'Leave shop', onClick: () => { this.busy = false; this.clearDialog(); } }
+        ], 'shop');
+    }
+
     async finishQuiz(level, score, total) {
         this.progress.quizScores.push({ level, score, total, date: new Date().toISOString() });
         if (score !== total) {
             await this.persist();
-            return this.choiceDialog('Try again', `Score: ${score}/${total}. Answer every question correctly to pass this level.`, [{ label: 'Retry quiz', onClick: () => this.startQuiz(level) }, { label: 'Return to map', onClick: () => { this.busy = false; this.clearDialog(); } }]);
+            this.designBackgroundPage = 18;
+            return this.choiceDialog('Try again', `Score: ${score}/${total}. Answer every question correctly to pass this level.`, [{ label: 'Retry quiz', onClick: () => this.startQuiz(level) }, { label: 'Return to map', onClick: () => { this.activeQuizLevel = null; this.designBackgroundPage = null; this.busy = false; this.clearDialog(); } }]);
         }
         this.progress.completed.push(level);
         this.progress.coins += level === 1 ? 60 : 40;
         this.progress.xp += level === 1 ? 100 : 150;
         if (level === 2 && !this.progress.inventory.includes('Bunga Melur')) this.progress.inventory.push('Bunga Melur');
         await this.persist();
-        this.choiceDialog('Level complete!', level === 1 ? 'All answers are correct! +60 coins and +100 XP. Spend 50 coins to buy a kijang.' : 'Tok Wak gives you the Bunga Melur! +40 coins and +150 XP.', [{ label: 'Return to map', onClick: () => { this.busy = false; this.clearDialog(); } }]);
+        this.choiceDialog('Level complete!', level === 1 ? 'All answers are correct! +60 coins and +100 XP. Spend 50 coins to buy a kijang.' : 'Tok Wak gives you the Bunga Melur! +40 coins and +150 XP.', [{ label: 'Return to map', onClick: () => { this.activeQuizLevel = null; this.designBackgroundPage = null; this.busy = false; this.clearDialog(); } }]);
     }
 
     startCodingChallenge() {
@@ -193,7 +204,8 @@ export class Game extends Phaser.Scene {
         this.dialogText = 'Complete the code so p points to the integer and the flute prints its value. Example: number = 7, p = &number, cout << *p;';
         this.dialogButtons = [];
         this.dialog = this.add.container(0, 0).setDepth(1000);
-        this.dialog.add(this.add.rectangle(this.scale.width / 2, this.scale.height / 2, this.scale.width, this.scale.height, 0x10140f, 0.72).setInteractive());
+        this.dialog.add(this.add.image(this.scale.width / 2, this.scale.height / 2, 'ayutthaya_castle_inside').setDisplaySize(this.scale.width, this.scale.height));
+        this.dialog.add(this.add.rectangle(this.scale.width / 2, this.scale.height / 2, this.scale.width, this.scale.height, 0x10140f, 0.35).setInteractive());
         this.domOverlay = document.createElement('div');
         this.domOverlay.style.cssText = 'box-sizing:border-box;width:min(700px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:22px;background:#f2dfb8;border:5px solid #4a3020;border-radius:14px;color:#38271d;font-family:Georgia;box-shadow:0 8px 30px #0009';
         this.domOverlay.innerHTML = `<h2 style="margin:0 0 10px;text-align:center;font-size:28px">${this.dialogTitle}</h2><p style="margin:0 0 14px;text-align:center;line-height:1.4">${this.dialogText}</p><textarea aria-label="C++ code" style="box-sizing:border-box;width:100%;height:180px;padding:14px;background:#201f22;color:#f6e8ca;font:18px Consolas,monospace;border-radius:8px;resize:vertical">int number = 7;\nint* p = &number;\ncout << *p;</textarea><div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:12px"><button data-action="submit" style="padding:10px 24px;background:#873d32;color:white;border:0;border-radius:7px;font:bold 18px Georgia;cursor:pointer">Run code</button><button data-action="close" style="padding:10px 24px;background:#6c5947;color:white;border:0;border-radius:7px;font:bold 18px Georgia;cursor:pointer">Back</button></div><div data-result style="margin-top:10px;text-align:center;font-weight:bold"></div>`;
@@ -221,14 +233,14 @@ export class Game extends Phaser.Scene {
         this.choiceDialog('The Serunai sounds!', 'Code accepted! +50 coins and +200 XP. The Susuk Sanggul is in your inventory.', [{ label: 'Go to the princess', onClick: () => { this.busy = false; this.clearDialog(); this.player.setPosition(400, 500); } }]);
     }
 
-    finishMission() {
+    async finishMission() {
         const required = ['Kijang', 'Bunga Melur', 'Susuk Sanggul'];
         const missing = required.filter((item) => !this.progress.inventory.includes(item));
         if (missing.length) return this.message('Mission incomplete', `Puteri Saadong still needs: ${missing.join(', ')}.`);
         this.progress.gameComplete = true;
         this.progress.xp += 100;
-        this.persist();
-        this.message('The curse is broken!', 'Puteri Saadong is free. Congratulations! You completed all the C++ pointer challenges.');
+        await this.persist();
+        this.scene.start('Start', { screen: 30 });
     }
 
     playSerunai() {
@@ -255,14 +267,17 @@ export class Game extends Phaser.Scene {
 
     message(title, body) { this.choiceDialog(title, body, [{ label: 'Close', onClick: () => { this.busy = false; this.clearDialog(); } }]); }
 
-    choiceDialog(title, body, buttons) {
+    choiceDialog(title, body, buttons, style = null) {
         this.busy = true;
         this.dialogTitle = title; this.dialogText = body; this.dialogButtons = buttons;
+        this.dialogStyle = style;
         this.drawDialog();
     }
 
     drawDialog() {
         this.clearDialog();
+        if (this.dialogStyle === 'shop') return this.drawDesignShop();
+        if (this.activeQuizLevel) return this.drawDesignQuiz();
         const w = this.scale.width, h = this.scale.height;
         const panelWidth = Math.min(850, w - 40);
         const title = this.add.text(w / 2, 0, this.dialogTitle, {
@@ -305,6 +320,81 @@ export class Game extends Phaser.Scene {
                 this.dialog.add([button, label]);
             });
         }
+    }
+
+    drawDesignShop() {
+        const w = this.scale.width, h = this.scale.height;
+        this.dialog = this.add.container(0, 0).setDepth(1000);
+        this.dialog.add(this.add.image(w / 2, h / 2, 'inside_shop').setDisplaySize(w, h));
+        const panelX = 950, panelY = 405, panelWidth = 600, panelHeight = 500;
+        this.dialog.add(this.add.rectangle(panelX, panelY, panelWidth, panelHeight, 0x17120f, 0.96)
+            .setStrokeStyle(5, 0xd7b36f));
+        const title = this.add.text(panelX, panelY - 200, this.dialogTitle, {
+            fontFamily: 'Georgia', fontSize: '28px', fontStyle: 'bold', color: '#ffe4aa', align: 'center',
+            wordWrap: { width: panelWidth - 42 }
+        }).setOrigin(0.5);
+        const body = this.add.text(panelX, panelY - 135, this.dialogText, {
+            fontFamily: 'Georgia', fontSize: '20px', color: '#fff3d8', align: 'center', lineSpacing: 6,
+            wordWrap: { width: panelWidth - 54 }
+        }).setOrigin(0.5, 0);
+        this.dialog.add([title, body]);
+        const buttonWidth = panelWidth - 64, buttonHeight = 56;
+        const startY = panelY + 5;
+        this.dialogButtons.forEach((item, index) => {
+            const y = startY + index * 70;
+            const button = this.add.rectangle(panelX, y, buttonWidth, buttonHeight, 0xe8d7b2)
+                .setStrokeStyle(3, 0x64452f).setInteractive({ useHandCursor: true });
+            const label = this.add.text(panelX, y, item.label, {
+                fontFamily: 'Georgia', fontSize: '18px', fontStyle: 'bold', color: '#38271d', align: 'center',
+                wordWrap: { width: buttonWidth - 18 }
+            }).setOrigin(0.5);
+            button.on('pointerover', () => button.setFillStyle(0xffedc8));
+            button.on('pointerout', () => button.setFillStyle(0xe8d7b2));
+            button.on('pointerdown', item.onClick);
+            this.dialog.add([button, label]);
+        });
+    }
+
+    drawDesignQuiz() {
+        const w = this.scale.width, h = this.scale.height;
+        const page = this.designBackgroundPage || (this.activeQuizLevel === 1 ? 17 : 21);
+        this.dialog = this.add.container(0, 0).setDepth(1000);
+        this.dialog.add(this.add.image(w / 2, h / 2, (page === 20 ? 'inside_shop' : page === 17 ? 'outside_house' : page === 21 ? 'garden' : 'ayutthaya_castle_inside')).setDisplaySize(w, h));
+
+        const isGameOver = page === 18;
+        const panelX = isGameOver ? w / 2 : 1018;
+        const panelY = isGameOver ? h / 2 : 394;
+        const panelWidth = isGameOver ? 610 : 488;
+        const panelHeight = isGameOver ? 390 : 540;
+        this.dialog.add(this.add.rectangle(panelX, panelY, panelWidth, panelHeight, isGameOver ? 0x1b1515 : 0x10263c, 0.97)
+            .setStrokeStyle(5, isGameOver ? 0xd39b4e : 0xd8bc7b));
+        const title = this.add.text(panelX, panelY - panelHeight / 2 + 30, this.dialogTitle, {
+            fontFamily: 'Georgia', fontSize: isGameOver ? '32px' : '25px', fontStyle: 'bold',
+            color: '#ffe8ae', align: 'center', wordWrap: { width: panelWidth - 36 }
+        }).setOrigin(0.5, 0);
+        const body = this.add.text(panelX, panelY - panelHeight / 2 + 86, this.dialogText, {
+            fontFamily: 'Georgia', fontSize: '19px', color: '#fff4da', align: 'center',
+            lineSpacing: 5, wordWrap: { width: panelWidth - 44 }
+        }).setOrigin(0.5, 0);
+        this.dialog.add([title, body]);
+
+        const buttons = this.dialogButtons || [];
+        const buttonWidth = panelWidth - 52;
+        const buttonHeight = isGameOver ? 56 : Math.min(56, Math.max(44, (panelHeight - 190) / Math.max(buttons.length, 1) - 10));
+        const startY = isGameOver ? panelY + 42 : panelY + 98;
+        buttons.forEach((item, index) => {
+            const y = startY + index * (buttonHeight + 10);
+            const button = this.add.rectangle(panelX, y, buttonWidth, buttonHeight, 0xe8d7b2)
+                .setStrokeStyle(3, 0x64452f).setInteractive({ useHandCursor: true });
+            const label = this.add.text(panelX, y, item.label, {
+                fontFamily: 'Georgia', fontSize: '18px', fontStyle: 'bold', color: '#38271d',
+                align: 'center', wordWrap: { width: buttonWidth - 18 }
+            }).setOrigin(0.5);
+            button.on('pointerover', () => button.setFillStyle(0xffedc8));
+            button.on('pointerout', () => button.setFillStyle(0xe8d7b2));
+            button.on('pointerdown', item.onClick);
+            this.dialog.add([button, label]);
+        });
     }
 
     clearDialog() { this.dialog?.destroy(); this.dialog = null; }
