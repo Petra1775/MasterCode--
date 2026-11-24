@@ -29,7 +29,7 @@ const NOTE_PAGES = [
 export function drawNotes(scene, screen) {
     const index = Math.max(0, Math.min(NOTE_PAGES.length - 1, screen - 7));
     const note = NOTE_PAGES[index];
-    scene.overlay('Pointer Notes', 'Choose a topic to learn about C++ pointers.');
+    scene.overlay('Pointer Notes');
     scene.homeButton();
 
     const topics = NOTE_PAGES.map((item, i) => [item.title, i]);
@@ -42,7 +42,7 @@ export function drawNotes(scene, screen) {
 
     const codePanel = scene.add.rectangle(805, 505, 550, 190, 0x18212d).setStrokeStyle(3, 0xb58b4e);
     scene.ui.add(codePanel);
-    scene.text(555, 420, note.code, 16, '#e7f1dc', { fontFamily: 'Consolas, monospace', lineSpacing: 5 });
+    scene.text(555, 420, note.code, 14, '#e7f1dc', { fontFamily: 'Consolas, monospace', lineSpacing: 2, wordWrap: { width: 480, useAdvancedWrap: true } });
 
     scene.button(735, 615, 125, 42, 'Previous', () => scene.show(Math.max(7, screen - 1)), index === 0);
     scene.button(875, 615, 125, 42, 'Next', () => scene.show(Math.min(11, screen + 1)), index === NOTE_PAGES.length - 1);
