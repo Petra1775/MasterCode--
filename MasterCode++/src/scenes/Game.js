@@ -11,7 +11,8 @@ export class Game extends Phaser.Scene {
     init(data) { this.initialProgress = data?.progress || null; }
 
     async create() {
-        this.progress = this.initialProgress || await loadProgress() || freshProgress();
+        const savedProgress = this.initialProgress || await loadProgress();
+        this.progress = { ...freshProgress(), ...(savedProgress || {}) };
         this.busy = false;
         this.makeWorld();
         this.makePlayer();

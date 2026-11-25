@@ -1,8 +1,67 @@
-export function finishAchievement(defaults) {this.progress.completedAt=this.progress.completedAt||new Date().toISOString();this.progress.gameComplete=true;this.save();this.overlay('Congratulations!','You helped rescue Princess Saadong.');this.homeButton();const elapsed=Math.max(0,Math.floor((new Date(this.progress.completedAt)-new Date(this.progress.startedAt||this.progress.completedAt))/60000));this.text(640,280,'Time: '+Math.floor(elapsed/60)+'h '+(elapsed%60)+'m     XP '+this.progress.xp+'     Coins '+this.progress.coins,21,'#43291f',{align:'center'}).setOrigin(.5);this.drawBadge(480,400,'First Steps',this.progress.completed.includes('room'));this.drawBadge(640,400,'Pointer Adept',this.progress.completed.includes('pakYong'));this.drawBadge(800,400,'Explorer',this.progress.completed.includes('rescue'));this.button(640,570,210,48,'Play Again',()=>{this.progress=defaults();this.save();this.show(12,false);});
+// Paparkan ringkasan tamat misi dalam susun atur yang jelas dan konsisten.
+export function finishAchievement() {
+    this.progress.completedAt = this.progress.completedAt || new Date().toISOString();
+    this.progress.gameComplete = true;
+    this.save();
+
+    const startTime = Date.parse(this.progress.startedAt || this.progress.completedAt);
+    const endTime = Date.parse(this.progress.completedAt);
+    const minutes = Number.isFinite(startTime) && Number.isFinite(endTime)
+        ? Math.max(0, Math.floor((endTime - startTime) / 60000))
+        : 0;
+    const duration = `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+
+    // Navy, cream and gold distinguish the celebration while keeping text readable.
+    this.ui.add(this.add.rectangle(640, 360, 1280, 720, 0x101d2d, 0.45));
+    this.rounded(640, 360, 1040, 630, 0xf8f3e8, 0xc59a52);
+    this.rounded(640, 125, 1040, 150, 0x18324a, 0xc59a52);
+    this.text(640, 78, 'MISSION COMPLETE', 18, '#f1d28f', {
+        fontStyle: 'bold', align: 'center', letterSpacing: 2
+    }).setOrigin(0.5);
+    this.text(640, 120, 'Congratulations!', 36, '#fff8e9', {
+        fontStyle: 'bold', align: 'center'
+    }).setOrigin(0.5);
+    this.text(640, 163, 'You rescued Princess Saadong. Your learning journey is complete.', 20, '#e5edf2', {
+        align: 'center', wordWrap: { width: 840 }
+    }).setOrigin(0.5);
+
+    // Highlight the three progress measures students are likely to check first.
+    const stats = [
+        { x: 390, label: 'Journey time', value: duration, color: '#35536b' },
+        { x: 640, label: 'Experience', value: `${this.progress.xp ?? 0} XP`, color: '#416e55' },
+        { x: 890, label: 'Coins', value: String(this.progress.coins ?? 0), color: '#a66d17' }
+    ];
+    stats.forEach(({ x, label, value, color }) => {
+        this.rounded(x, 280, 220, 112, 0xffffff, 0xd8c9aa);
+        this.text(x, 250, label, 16, '#5a5144', { fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
+        this.text(x, 294, value, 27, color, { fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
+    });
+
+    this.text(640, 365, 'Milestones earned', 20, '#263d50', {
+        fontStyle: 'bold', align: 'center'
+    }).setOrigin(0.5);
+    const milestones = [
+        { x: 420, label: 'First Steps', earned: this.progress.completed.includes('room') },
+        { x: 640, label: 'Pointer Adept', earned: this.progress.completed.includes('pakYong') },
+        { x: 860, label: 'Rescuer', earned: this.progress.completed.includes('rescue') }
+    ];
+    milestones.forEach(({ x, label, earned }) => {
+        this.rounded(x, 462, 190, 132, 0xffffff, 0xd8c9aa);
+        this.drawBadge(x, 450, label, earned);
+        this.text(x, 520, earned ? 'Earned' : 'Locked', 16, earned ? '#3f7651' : '#77736a', {
+            fontStyle: 'bold', align: 'center'
+        }).setOrigin(0.5);
+    });
+
+    this.homeButton();
+    this.button(525, 605, 205, 46, 'Return home', () => this.show(3));
+    // Begin another adventure without clearing accumulated coins, XP, items, or badges.
+    this.button(755, 605, 205, 46, 'Play again', () => this.startAdventure());
 }
 
 export function drawBadge(x, y, label, earned) {
-    this.ui.add(this.add.circle(x, y, 32, earned ? 0xd7a446 : 0x99958a).setStrokeStyle(3, 0x60462b));
-    this.text(x, y - 12, earned ? '★' : '·', 24, '#fff5dc').setOrigin(.5);
-    this.text(x, y + 48, label, 14, '#4b2d22', { align: 'center' }).setOrigin(.5);
+    this.ui.add(this.add.circle(x, y, 30, earned ? 0xd7a446 : 0x99958a)
+        .setStrokeStyle(3, 0x60462b));
+    this.text(x, y - 10, earned ? '★' : '·', 24, '#fff5dc').setOrigin(0.5);
+    this.text(x, y + 43, label, 16, '#4b2d22', { align: 'center' }).setOrigin(0.5);
 }

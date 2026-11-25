@@ -1,3 +1,5 @@
+// Quiz 1 ialah ujian Pak Yong (10 soalan); Quiz 2 ialah ujian Tok Wak (5 soalan).
+// Kedua-dua ujian berkongsi jumlah nyawa yang sama dalam progress pemain.
 export const QUIZ = {
   17:[
     ['What does &number give you?',['The value','The address','A new number','nullptr'],1],
@@ -17,24 +19,128 @@ export const QUIZ = {
     ['What is the safe value for an unused pointer?',['nullptr','"null"','1','true'],0],
     ['What should be true before using *p?',['It points to a valid object','It is positive','It is a string','It is unassigned'],0],
     ['Which expression reads the value stored at p?',['&p','*p','p&','nullptr'],1]
-  ],
+  ]
 };
 
+// Paparkan soalan semasa dan jumlah jawapan betul untuk cubaan ini.
 export function quiz(stage) {
-this.hud();let arr=QUIZ[stage],idx=stage===17?this.progress.q17:stage===21?this.progress.q21:this.progress.qf;idx=Math.max(0,idx);
-let q=arr[idx],title=stage===17?'Pak Yong’s Pointer Quiz':stage===21?'Tok Wak’s Quiz':'Final Pointer Quiz';
-this.rounded(995,370,510,570,0x10283a,0xb58b4e);this.text(995,120,title+'  '+(idx+1)+'/'+arr.length,21,'#f2d89f',{fontStyle:'bold',align:'center',wordWrap:{width:450}}).setOrigin(.5);this.text(780,185,q[0],20,'#fff5dc',{wordWrap:{width:430}});
-q[1].forEach((a,i)=>this.button(995,300+i*76,445,58,String.fromCharCode(65+i)+'. '+a,()=>this.answer(stage,i,q[2])));
-this.text(995,595,stage===17?'Each correct answer earns 10 coins.':'A wrong answer costs one heart.',14,'#f2d89f',{align:'center'}).setOrigin(.5);
-this.npc(280,480,stage===17?'Pak Yong':'Tok Wak',0x70502f);
-  
+    const questions = QUIZ[stage] || [];
+    if (!questions.length) return;
+
+    let attempt = this.progress.quizAttempt;
+    if (!attempt || attempt.stage !== stage || attempt.index >= questions.length) {
+        attempt = { stage, index: 0, score: 0 };
+        this.progress.quizAttempt = attempt;
+        this.save();
+    }
+
+    const question = questions[attempt.index];
+    const title = stage === 17 ? 'Quiz 1 · Pak Yong' : 'Quiz 2 · Tok Wak';
+    this.hud();
+    // Keep a clear route back to the Jembal map if the player entered by mistake.
+    this.button(640, 45, 190, 40, '← Back to Jembal', () => this.show(16, false));
+    this.rounded(995, 370, 510, 570, 0x10283a, 0xb58b4e);
+    this.text(995, 120, `${title}  ${attempt.index + 1}/${questions.length}`, 21, '#f2d89f', {
+        fontStyle: 'bold', align: 'center', wordWrap: { width: 450 }
+    }).setOrigin(.5);
+    this.text(780, 185, question[0], 20, '#fff5dc', { wordWrap: { width: 430 } });
+    question[1].forEach((choice, index) => this.button(995, 300 + index * 76, 445, 58,
+        `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2])));
+    this.text(995, 595, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 14, '#f2d89f', { align: 'center' }).setOrigin(.5);
+    this.npc(280, 480, stage === 17 ? 'Pak Yong' : 'Tok Wak', 0x70502f);
 }
 
-export function answer(stage,choice,correct) {
-if(choice!==correct){this.progress.hearts--;this.save();if(this.progress.hearts<=0){this.retry=stage;this.retryCoins=this.progress.coins;this.progress.retryScreen=stage;this.progress.retryCoins=this.progress.coins;this.show(18);}else this.message('Try again','You have '+this.progress.hearts+' hearts left.');return;}
-if(stage===17){this.progress.q17++;this.progress.coins+=10;this.progress.xp+=5;if(this.progress.q17>=QUIZ[17].length){this.complete('pakYong');if(!this.progress.badges.includes('Pointer Adept'))this.progress.badges.push('Pointer Adept');this.show(19);}else this.show(17);}
-else if(stage===21){this.progress.q21++;this.progress.xp+=8;if(this.progress.q21>=QUIZ[21].length){if(!this.progress.inventory.includes('Bunga Melur'))this.progress.inventory.push('Bunga Melur');if(!this.progress.inventory.includes('Serunai'))this.progress.inventory.push('Serunai');this.complete('bunga');this.show(22);}else this.show(21);}
-else{this.progress.qf++;this.progress.xp+=10;if(this.progress.qf>=2){this.complete('rescue');this.progress.badges.push('Explorer');this.show(30);}else this.show(29);}
-this.save();
-  
+// Kira satu markah bagi setiap jawapan betul dan semak keputusan selepas semua soalan.
+export function answer(stage, choice, correct) {
+    const questions = QUIZ[stage] || [];
+    let attempt = this.progress.quizAttempt;
+    if (!attempt || attempt.stage !== stage) attempt = { stage, index: 0, score: 0 };
+    // Treat saved numeric strings and button indexes as numbers before comparing them.
+    attempt.index = Number(attempt.index) || 0;
+    attempt.score = Number(attempt.score) || 0;
+
+    if (Number(choice) === Number(correct)) attempt.score += 1;
+    attempt.index += 1;
+    this.progress.quizAttempt = attempt;
+
+    if (attempt.index < questions.length) {
+        this.save();
+        this.show(stage, false);
+        return;
+    }
+
+    const score = attempt.score;
+    const total = questions.length;
+    this.progress.quizAttempt = null;
+
+    if (score < total) {
+        this.save();
+        this.showQuizRetryPopup(stage, score, total);
+        return;
+    }
+
+    if (stage === 17) {
+        // Ganjaran 100 mata hanya sekali; jawapan tepat kesemua 10 diperlukan.
+        if (!this.progress.completed.includes('pakYong')) {
+            this.progress.coins += 100;
+            this.progress.xp += 100;
+            this.complete('pakYong');
+            if (!this.progress.badges.includes('Pointer Adept')) this.progress.badges.push('Pointer Adept');
+        }
+        this.progress.q17 = total;
+        this.save();
+        // Beritahu pemain ganjaran telah diterima sebelum kembali ke peta.
+        showQuizRewardPopup(this, 'Quiz 1 complete!', 'You earned 100 coins from Pak Yong.', 16);
+        return;
+    }
+
+    if (stage === 21) {
+        // Tok Wak memberi 50 mata dan Bunga Melur terus masuk ke inventori.
+        if (!this.progress.completed.includes('bunga')) {
+            this.progress.coins += 50;
+            this.progress.xp += 50;
+        }
+        this.progress.q21 = total;
+        if (!this.progress.inventory.includes('Bunga Melur')) this.progress.inventory.push('Bunga Melur');
+        this.complete('bunga');
+        this.save();
+        // Beritahu pemain ganjaran Tok Wak dan bunga yang masuk inventori.
+        showQuizRewardPopup(this, 'Quiz 2 complete!', 'You earned 50 coins and received Bunga Melur from Tok Wak.', 16, 'bunga_melur');
+    }
+}
+
+// Paparkan ganjaran kuiz dengan butang untuk menyambung ke peta Jembal.
+export function showQuizRewardPopup(scene, title, reward, nextScreen, itemTexture = null) {
+    scene.ui.add(scene.add.rectangle(640, 360, 1280, 720, 0x111820, 0.5).setInteractive());
+    scene.rounded(640, 360, 700, 360, 0xfff4dc, 0x986b3f);
+    scene.text(640, 255, title, 30, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
+    if (itemTexture && scene.textures.exists(itemTexture)) {
+        scene.ui.add(scene.add.image(640, 325, itemTexture).setDisplaySize(66, 66));
+        scene.text(640, 385, reward, 19, '#4b2d22', { align: 'center', wordWrap: { width: 590 } }).setOrigin(.5);
+    } else {
+        scene.text(640, 340, reward, 21, '#4b2d22', { align: 'center', wordWrap: { width: 590 } }).setOrigin(.5);
+    }
+    scene.button(640, 455, 220, 50, 'Continue', () => scene.show(nextScreen, false));
+}
+
+// Paparkan satu popup; nyawa berkurang hanya apabila pemain memilih Try Again.
+export function showQuizRetryPopup(scene, stage, score, total) {
+    scene.rounded(640, 360, 680, 330, 0xf2dfb8, 0x8d6034);
+    scene.text(640, 250, 'Try again', 30, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
+    scene.text(640, 310, `Score: ${score}/${total}. You need all ${total} correct answers to pass.`, 19, '#4b2d22', {
+        align: 'center', wordWrap: { width: 560 }
+    }).setOrigin(.5);
+    scene.text(640, 365, `Lives remaining: ${scene.progress.hearts}. Retrying costs one life.`, 17, '#765334', { align: 'center' }).setOrigin(.5);
+    scene.button(640, 440, 270, 50, 'Try Again (-1 life)', () => {
+        scene.progress.hearts = Math.max(0, (scene.progress.hearts || 0) - 1);
+        if (scene.progress.hearts === 0) {
+            scene.progress.quizAttempt = null;
+            scene.save();
+            scene.show(18, false);
+            return;
+        }
+        scene.progress.quizAttempt = { stage, index: 0, score: 0 };
+        scene.save();
+        scene.show(stage, false);
+    });
 }

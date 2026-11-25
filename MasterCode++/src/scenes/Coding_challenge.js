@@ -36,15 +36,104 @@ export async function checkGameCode(source) {
 
 }
 
+// Tiga tugasan diberi 30 saat setiap satu; keputusan hanya dipaparkan selepas tugasan ketiga.
 export function challenge() {
-const tasks=[
-  {title:'Challenge 1 of 3: Declare a pointer',instruction:'Create int number = 10; then declare int* pointer = &number;.',check:code=>/\bint\s+number\s*=\s*10\s*;/.test(code)&&/\bint\s*\*\s*pointer\s*=\s*&\s*number\s*;/.test(code),hint:'Declare number, then store its address in an int* named pointer.'},
-  {title:'Challenge 2 of 3: Read through the pointer',instruction:'Declare number and pointer, then print the pointed-to value using cout << *pointer.',check:code=>/\bint\s+number\s*=\s*10\s*;/.test(code)&&/\bint\s*\*\s*pointer\s*=\s*&\s*number\s*;/.test(code)&&/(?:std::)?cout\s*<<\s*\*\s*pointer\b/.test(code),hint:'Use the * operator with pointer in the cout expression.'},
-  {title:'Challenge 3 of 3: Complete the program',instruction:'Write a complete program with iostream, main, int number = 10, int* pointer = &number, cout << *pointer, and return 0.',check:code=>/#\s*include\s*<iostream>/.test(code)&&/\bint\s+main\s*\(/.test(code)&&/\bint\s+number\s*=\s*10\s*;/.test(code)&&/\bint\s*\*\s*pointer\s*=\s*&\s*number\s*;/.test(code)&&/(?:std::)?cout\s*<<\s*\*\s*pointer\b/.test(code)&&/\breturn\s+0\s*;/.test(code),hint:'Check each required part: include, main, number, pointer, cout, and return.'}
-];
-const task=tasks[Math.min(this.challengeIndex,2)];this.hud();this.rounded(640,370,900,585,0x10283a,0xb58b4e);this.text(640,100,'POINTER CODING CHALLENGE',29,'#f2d89f',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,150,task.title+'\n'+task.instruction,18,'#fff5dc',{wordWrap:{width:830},align:'center'}).setOrigin(.5);
-let f=document.createElement('div');f.style.cssText='box-sizing:border-box;width:min(790px,calc(100vw - 40px));padding:10px;background:transparent';
-f.innerHTML='<textarea data-code spellcheck="false" style="box-sizing:border-box;width:100%;height:240px;padding:12px;background:#101b26;color:#e7f1dc;border:2px solid #b58b4e;border-radius:8px;font:15px Consolas,monospace">#include <iostream>\nusing namespace std;\n\nint main() {\n    int number = 10;\n    // Write your pointer code here\n    return 0;\n}</textarea><div style="display:flex;gap:12px;margin-top:8px"><span data-status style="flex:1;color:#f2d89f"></span><button data-check style="padding:10px 20px">Check Code</button></div>';
-const code=f.querySelector('[data-code]'),status=f.querySelector('[data-status]');f.querySelector('[data-check]').onclick=()=>{if(!task.check(code.value)){status.textContent=task.hint;return;}this.progress.xp+=10;this.progress.codingStep=this.challengeIndex+1;this.save();if(this.challengeIndex<2){status.textContent='Correct! +10 XP. Next challenge loading...';this.time.delayedCall(900,()=>{this.challengeIndex++;this.show(27,false);});}else{status.textContent='All three challenges complete! +10 XP';this.progress.inventory.push('Serunai');this.complete('serunai');this.playSerunai();this.save();this.time.delayedCall(1200,()=>this.show(28));}};this.domForm=this.add.dom(640,415,f).setDepth(10);
-  
+  const tasks = [
+    { title: '1 of 3 · Declare a pointer', instruction: 'Create int number = 10; then declare int* pointer = &number.', check: code => /\bint\s+number\s*=\s*10\s*;/.test(code) && /\bint\s*\*\s*pointer\s*=\s*&\s*number\s*;/.test(code) },
+    { title: '2 of 3 · Read through the pointer', instruction: 'Declare number and pointer, then print the value using cout << *pointer.', check: code => /\bint\s+number\s*=\s*10\s*;/.test(code) && /\bint\s*\*\s*pointer\s*=\s*&\s*number\s*;/.test(code) && /(?:std::)?cout\s*<<\s*\*\s*pointer\b/.test(code) },
+    { title: '3 of 3 · Complete the program', instruction: 'Write a complete program with iostream, main, number, pointer, cout << *pointer, and return 0.', check: code => /#\s*include\s*<iostream>/.test(code) && /\bint\s+main\s*\(/.test(code) && /\bint\s+number\s*=\s*10\s*;/.test(code) && /\bint\s*\*\s*pointer\s*=\s*&\s*number\s*;/.test(code) && /(?:std::)?cout\s*<<\s*\*\s*pointer\b/.test(code) && /\breturn\s+0\s*;/.test(code) }
+  ];
+
+  // Simpan skor dan nombor soalan supaya kemajuan kekal semasa scene dibina semula.
+  const run = this.progress.codingRun || { index: 0, score: 0 };
+  this.progress.codingRun = run;
+  const taskIndex = Math.min(run.index, tasks.length - 1);
+  const task = tasks[taskIndex];
+  let secondsLeft = 30;
+  let taskSettled = false;
+
+  this.hud();
+  this.rounded(640, 370, 900, 585, 0x10283a, 0xb58b4e);
+  this.text(640, 100, 'POINTER CODING CHALLENGE', 29, '#f2d89f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
+  this.text(640, 150, `${task.title}\n${task.instruction}`, 18, '#fff5dc', { wordWrap: { width: 830 }, align: 'center' }).setOrigin(.5);
+
+  const form = document.createElement('div');
+  form.style.cssText = 'box-sizing:border-box;width:min(790px,calc(100vw - 40px));padding:10px;background:transparent';
+  form.innerHTML = '<textarea data-code spellcheck="false" style="box-sizing:border-box;width:100%;height:240px;padding:12px;background:#101b26;color:#e7f1dc;border:2px solid #b58b4e;border-radius:8px;font:15px Consolas,monospace">#include <iostream>\nusing namespace std;\n\nint main() {\n    int number = 10;\n    // Tulis kod pointer di sini\n    return 0;\n}</textarea><div style="display:flex;gap:12px;margin-top:8px"><span data-status style="flex:1;color:#f2d89f"></span><button data-check style="padding:10px 20px">Check Code</button></div>';
+  const status = form.querySelector('[data-status]');
+  const checkButton = form.querySelector('[data-check]');
+  const clockText = this.text(640, 590, 'Time left: 30 seconds', 18, '#f2d89f', { align: 'center' }).setOrigin(.5);
+  this.domForm = this.add.dom(640, 415, form).setDepth(10);
+
+  // Hentikan pemasa dahulu supaya tamat masa dan klik jawapan tidak direkod dua kali.
+  const finishTask = passed => {
+    if (taskSettled || !this.progress.codingRun) return;
+    taskSettled = true;
+    this.challengeTimer?.remove();
+    this.challengeTimer = null;
+    if (passed) {
+      run.score += 1;
+      // Setiap tugasan coding yang betul memainkan fail serunai.
+      this.playSerunai?.();
+    }
+    run.index += 1;
+    this.progress.codingStep = run.index;
+    this.save();
+    if (run.index < tasks.length) {
+      this.time.delayedCall(350, () => this.show(27, false));
+    } else {
+      // Gabungkan markah dahulu; satu-satunya keputusan keluar selepas ketiga-tiga tugasan.
+      this.time.delayedCall(350, () => showCodingResult(this, run.score));
+    }
+  };
+
+  checkButton.onclick = () => finishTask(task.check(form.querySelector('[data-code]').value));
+  this.challengeTimer = this.time.addEvent({
+    delay: 1000,
+    loop: true,
+    callback: () => {
+      secondsLeft -= 1;
+      clockText.setText(`Time left: ${secondsLeft} seconds`);
+      if (secondsLeft <= 0) finishTask(false);
+    }
+  });
+}
+
+// Lulus dengan sekurang-kurangnya dua jawapan betul; gagal menolak satu nyawa hanya apabila cuba lagi.
+function showCodingResult(scene, score) {
+  scene.domForm?.destroy();
+  scene.domForm = null;
+  scene.hud();
+  scene.rounded(640, 360, 680, 350, 0xf2dfb8, 0x8d6034);
+  const passed = score >= 2;
+  scene.text(640, 250, passed ? 'Challenge complete!' : 'Try again', 30, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
+  scene.text(640, 315, `Your combined score: ${score}/3`, 21, '#4b2d22', { align: 'center' }).setOrigin(.5);
+
+  if (passed) {
+    // Ganjaran diberi sekali sahaja selepas markah gabungan mencapai dua.
+    if (!scene.progress.completed.includes('serunai')) {
+      scene.progress.xp += 30;
+      scene.complete('serunai');
+    }
+    // Serunai sentiasa dipulihkan ke inventory jika rekod lama hanya menyimpan completion.
+    if (!scene.progress.inventory.includes('Serunai')) scene.progress.inventory.push('Serunai');
+    scene.progress.codingRun = null;
+    scene.save();
+    scene.text(640, 365, 'You passed with at least 2 correct answers.', 17, '#765334', { align: 'center' }).setOrigin(.5);
+    scene.button(640, 435, 270, 50, 'Continue', () => scene.show(28));
+    return;
+  }
+
+  scene.text(640, 365, `Lives remaining: ${scene.progress.hearts}. Retrying costs one life.`, 17, '#765334', { align: 'center' }).setOrigin(.5);
+  scene.button(640, 435, 270, 50, 'Try Again (-1 life)', () => {
+    scene.progress.hearts = Math.max(0, (scene.progress.hearts || 0) - 1);
+    scene.progress.codingRun = null;
+    if (scene.progress.hearts === 0) {
+      scene.save();
+      scene.show(18, false);
+      return;
+    }
+    scene.save();
+    scene.show(27, false);
+  });
 }

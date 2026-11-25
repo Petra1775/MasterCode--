@@ -3,7 +3,7 @@ import { getSupabase } from './supabase.js';
 const LOCAL_KEY_PREFIX = 'codemaster-plus-plus-progress-v1:';
 let saveQueue = Promise.resolve();
 export const freshProgress = () => ({
-    coins: 0, xp: 0, level: 1, completed: [], inventory: [],
+    coins: 0, xp: 0, hearts: 3, level: 1, completed: [], inventory: [],
     quizScores: [], codingSubmissions: [], kijang: false, gameComplete: false
 });
 
