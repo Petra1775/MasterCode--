@@ -6,7 +6,7 @@ import { finishAchievement, drawBadge } from './achievement.js';
 import { challenge } from './coding_challenge.js';
 import { continueGame as resumeSavedGame, hasSavedGame, rememberScreen } from './continue.js';
 
-const NAMES = ['Create account','Login','Home','Progress','Guide','Profile','Pointer notes: basics','Pointer notes: memory','Pointer notes: operators','Pointer notes: example','Pointer notes: mistakes','Your room','Village request','Jembal Palace','Main mission','Kota Jembal','Pak Yong quiz','Game over','Village shop','Inside shop','Tok Wak quiz','Harbor','Island route','Harbor Ayutthaya','Capital','King Narai','Pointer challenge','King Narai faints','Cucuk Sanggul','Princess Saadong','Congratulations'];
+const NAMES = ['Create account','Login','Home','Progress','Guide','Profile','Pointer notes: basics','Pointer notes: memory','Pointer notes: operators','Pointer notes: example','Pointer notes: mistakes','Your room','Village request','Jelasin Palace','Main mission','Kota Jelasin','Pak Yong quiz','Game over','Village shop','Inside shop','Tok Wak quiz','Harbor','Island route','Harbor Ayutthaya','Capital','King Narai','Pointer challenge','King Narai faints','Cucuk Sanggul','Princess Saadong','Congratulations'];
 const NEXT = {3:12,12:13,13:14,14:15,15:16,16:17,17:19,19:20,20:21,21:22,22:23,23:24,24:25,25:26,26:27,27:28,28:29,29:30,30:31,31:3};
 const GAME_FONT='Arial, Helvetica, sans-serif';
 
@@ -20,14 +20,17 @@ export class Start extends Phaser.Scene {
       ['signin_background','assets/signinbackground.png'],['home_ui','assets/home_ui.png'],
       ['room','assets/room.png'],['outside_house','assets/outside_house.png'],['istana_jembal_inside','assets/istana_jembal_inside.png'],
       ['Jembal','assets/Jembal.png'],['garden','assets/garden.png'],['shop','assets/shop.png'],['inside_shop','assets/inside_shop.png'],
+      ['pakyong_house','assets/pakyong_house.png'],
+      ['tokwak_gardens','assets/tokwak_gardens.jpg'],
       ['harborjembal','assets/harborjembal.png'],['Ayutthaya','assets/Ayutthaya.png'],['harborayutthaya','assets/harborayutthaya.png'],
       ['ayutthaya_castle_outside','assets/ayutthaya_castle_outside.png'],['ayutthaya_castle_inside','assets/ayutthaya_castle_inside.png'],
-      ['narairoom','assets/narairoom.png'],['King_Narai1','assets/King_Narai1.png'],['King_Naraidie','assets/King_Naraidie.png'],
+      ['king_naraithrone','assets/king_naraithrone.png'],['narairoom','assets/narairoom.png'],['King_Narai1','assets/King_Narai1.png'],['King_Naraidie','assets/King_Naraidie.png'],
       ['hulubalang','assets/hulubalang.png'],['sultan_abdullah','assets/sultan_abdullah.png'],['pakyong','assets/pakyong.png'],
       ['tokwak','assets/tok_wak/Tok_Wak.png'],['photocard','assets/main_character/photocard.png'],['mc_idle','assets/main_character/mc_idle.png'],['mc_head','assets/main_character/mc_head.png'],
       ['gameover','assets/main_character/gameover.png'],['tryagain','assets/main_character/tryagain.png'],
       ['bunga_melur','assets/bunga_melur.png'],['cucuk_sanggul','assets/cucuk_sanggul.png'],['serunai','assets/serunai.png'],
-      ['kijang','assets/kijang/kijang.png'],['saadong','assets/saadong/saadong.png'],['badges','assets/badges.jpg'],['xp','assets/xp.png']
+      ['kijang','assets/kijang/kijang.png'],['saadong','assets/saadong/saadong.png'],['badges','assets/badges.jpg'],['xp','assets/xp.png'],
+      ['boat_ticket','assets/boatticket.jpg'],['badge_firststep','assets/firststep.png'],['badge_pointeradept','assets/pointeradept.png'],['badge_explorer','assets/explorer.png'],['badge_rescuer','assets/rescuer.png']
     ];
     assets.forEach(([key,path])=>this.load.image(key,path));
     // Load audio as audio, and the four King Narai poses as separate sprite frames.
@@ -49,26 +52,26 @@ export class Start extends Phaser.Scene {
     this.muted=!!this.progress.muted;this.sound.mute=this.muted;
     this.bg=this.add.rectangle(640,360,1280,720,0x27443e).setDepth(-5);
     this.ui=this.add.container(0,0);
-    this.keys=this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,E,SPACE,HOME,P,C');
+    this.keys=this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,E,SPACE,HOME,P,C');
     this.cursors=this.input.keyboard.createCursorKeys();
     // Bind E directly so map interactions do not depend on polling timing.
     this.input.keyboard.off('keydown-E',this.handleInteractKey,this);
     this.input.keyboard.on('keydown-E',this.handleInteractKey,this);
-    this.input.keyboard.on('keydown-HOME',()=>this.show(3));
+    this.input.keyboard.on('keydown-HOME',()=>{if(!this.isTextEntryFocused())this.show(3);});
     // Escape leaves the active adventure and returns the player to the main menu.
-    this.input.keyboard.on('keydown-ESC',()=>{if(this.screen!==3)this.show(3);});
-    this.input.keyboard.on('keydown-P',()=>this.openProgress());
-    this.input.keyboard.on('keydown-C',()=>this.show(27));
+    this.input.keyboard.on('keydown-ESC',()=>{if(!this.isTextEntryFocused()&&this.screen!==3)this.show(3);});
+    this.input.keyboard.on('keydown-P',()=>{if(!this.isTextEntryFocused())this.openProgress();});
+    this.input.keyboard.on('keydown-C',()=>{if(!this.isTextEntryFocused())this.show(15);});
     this.save();
     this.show(1,false);
   }
   update(_t,delta){
     if(!this.move||!this.actor||this.dialogOpen)return;
     const v=.22*delta;let dx=0,dy=0;
-    if(this.cursors.left.isDown||this.keys.A.isDown)dx-=v;
-    if(this.cursors.right.isDown||this.keys.D.isDown)dx+=v;
-    if(this.cursors.up.isDown||this.keys.W.isDown)dy-=v;
-    if(this.cursors.down.isDown||this.keys.S.isDown)dy+=v;
+    if(this.cursors.left.isDown)dx-=v;
+    if(this.cursors.right.isDown)dx+=v;
+    if(this.cursors.up.isDown)dy-=v;
+    if(this.cursors.down.isDown)dy+=v;
     this.actor.x=Phaser.Math.Clamp(this.actor.x+dx,50,1230);
     this.actor.y=Phaser.Math.Clamp(this.actor.y+dy,125,625);
     this.resumeSaveElapsed=(this.resumeSaveElapsed||0)+delta;
@@ -82,10 +85,12 @@ export class Start extends Phaser.Scene {
     // Letakkan lencana E seragam berhampiran pintu atau lokasi aktif.
     this.eButton.setPosition(this.move.x,Phaser.Math.Clamp(this.move.y-48,48,670));
     this.eButton.setVisible(close);
-    this.hint.setText(close?(this.screen===16?'E KEY  →  Press E to enter '+this.move.label:'Press E to '+this.move.label):(this.screen===16?'Move near a place, then press E':'Move with arrow keys or WASD'));
+    this.hint.setText(close?(this.screen===16?'E KEY  →  Press E to enter '+this.move.label:'Press E to '+this.move.label):(this.screen===16?'Move near a place, then press E':'Move with the arrow keys'));
     if(close&&Phaser.Input.Keyboard.JustDown(this.keys.SPACE))this.interact();
   }
   save(syncCloud=true){if(!this.authenticatedUser)return;saveProgress(this.progress,{syncCloud}).catch(error=>console.warn('Progress sync failed.',error));}
+  // Let letters and symbols go into account fields instead of triggering game shortcuts.
+  isTextEntryFocused(){const active=document.activeElement;return !!active&&(active.matches?.('input,textarea,select,[contenteditable="true"]')||this.domForm?.node?.contains(active));}
   // Record the current scene and player position before opening the Progress screen.
   openProgress(){if(this.screen===4)return;this.progressReturn={screen:this.screen,position:this.actor?{x:this.actor.x,y:this.actor.y}:null};this.show(4);}
   // Return to the scene that opened Progress and restore the player's last position.
@@ -129,7 +134,7 @@ export class Start extends Phaser.Scene {
     if(this.resumeCheckpoint){const position=this.progress.resumePosition;if(position&&this.actor&&this.move)this.actor.setPosition(Phaser.Math.Clamp(position.x,50,1230),Phaser.Math.Clamp(position.y,125,625));this.resumeCheckpoint=false;}
   }
   drawScreenBackground(screen){
-    const backgrounds={1:'signin_background',2:'signin_background',3:'home_ui',4:'home_ui',5:'home_ui',6:'home_ui',7:'home_ui',8:'home_ui',9:'home_ui',10:'home_ui',11:'home_ui',12:'room',13:'outside_house',14:'istana_jembal_inside',15:'istana_jembal_inside',16:'Jembal',17:'outside_house',18:'gameover',19:'shop',20:'inside_shop',21:'garden',22:'harborjembal',23:'Ayutthaya',24:'harborayutthaya',25:'ayutthaya_castle_outside',26:'ayutthaya_castle_inside',27:'ayutthaya_castle_inside',28:'ayutthaya_castle_inside',29:'narairoom',30:'narairoom',31:'signin_background'};
+    const backgrounds={1:'signin_background',2:'signin_background',3:'home_ui',4:'home_ui',5:'home_ui',6:'home_ui',7:'home_ui',8:'home_ui',9:'home_ui',10:'home_ui',11:'home_ui',12:'room',13:'outside_house',14:'istana_jembal_inside',15:'istana_jembal_inside',16:'Jembal',17:'pakyong_house',18:'gameover',19:'shop',20:'inside_shop',21:'tokwak_gardens',22:'harborjembal',23:'Ayutthaya',24:'harborayutthaya',25:'ayutthaya_castle_outside',26:'king_naraithrone',27:'ayutthaya_castle_inside',28:'ayutthaya_castle_inside',29:'narairoom',30:'narairoom',31:'signin_background'};
     const key=backgrounds[screen];if(!key||!this.textures.exists(key)){this.hasSceneBackground=false;return;}
     const source=this.textures.get(key).getSourceImage();const scale=Math.max(1280/source.width,720/source.height);
     this.sceneBackground=this.add.image(640,screen===12?230:360,key).setDisplaySize(source.width*scale,source.height*scale).setDepth(-1);this.ui.add(this.sceneBackground);this.hasSceneBackground=true;
@@ -147,7 +152,7 @@ export class Start extends Phaser.Scene {
   drawPanel(x,y,w,h,color=0xfff1d2,stroke=0x8d6034){return this.panel(x,y,w,h,color,stroke);}
   drawAvatar(x,y,scale=1){return this.avatar(x,y,scale);}
   homeButton(){this.button(1190,42,125,42,'⌂ Home',()=>this.show(3));}
-  hud(){this.button(1040,42,130,42,'Progress',()=>this.openProgress());this.button(1190,42,125,42,'⌂ Home',()=>this.show(3));this.text(24,22,'❤ '+this.progress.hearts+'     XP '+this.progress.xp+'     Coins '+this.progress.coins,18,'#fff1d2',{fontStyle:'bold'});}
+  hud(){this.button(875,42,140,42,'C · Mission',()=>this.show(15));this.button(1040,42,130,42,'Progress',()=>this.openProgress());this.button(1190,42,125,42,'⌂ Home',()=>this.show(3));this.text(24,22,'❤ '+this.progress.hearts+'     XP '+this.progress.xp+'     Coins '+this.progress.coins,18,'#fff1d2',{fontStyle:'bold'});}
   overlay(title,sub){this.ui.add(this.add.rectangle(640,360,1280,720,0x16120e,.38));this.rounded(640,360,900,620,0xfff4dc,0x986b3f);this.text(640,100,title,34,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,151,sub,17,'#735538',{align:'center',wordWrap:{width:760}}).setOrigin(.5);}
   drawOverlayPanel(title,sub){return this.overlay(title,sub);}
   drawHomeButton(){this.homeButton();}
@@ -162,7 +167,7 @@ export class Start extends Phaser.Scene {
     this.text(640,155,'Development of a Web-Based Game for Learning C++ Programming',20,'#684832',{align:'center',wordWrap:{width:820}}).setOrigin(.5);
     this.rounded(430,355,390,270,0xf8e7c7,0xc39a61);
     this.text(430,265,'Start your adventure',26,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
-    this.text(430,315,'Explore Jembal, learn pointer concepts,\nand help rescue Princess Saadong.',18,'#4b2d22',{align:'center',wordWrap:{width:330}}).setOrigin(.5);
+    this.text(430,315,'Explore Kota Jelasin, learn pointer concepts,\nand help rescue Princess Saadong.',18,'#4b2d22',{align:'center',wordWrap:{width:330}}).setOrigin(.5);
     this.button(430,400,270,50,'Start Adventure',()=>this.startAdventure());
     if(hasSavedGame(this.progress))this.button(430,460,270,48,'Continue Adventure',()=>this.continueGame());
     else this.text(430,462,'Your journey is ready when you are.',16,'#765334',{align:'center'}).setOrigin(.5);
@@ -183,6 +188,10 @@ export class Start extends Phaser.Scene {
     this.text(640,105,signup?'Create your account':'Welcome back',32,'#233b53',{fontStyle:'bold',align:'center'}).setOrigin(.5);
     this.text(640,150,signup?'Save your journey and return anytime.':'Log in to continue your saved journey.',18,'#684832',{align:'center'}).setOrigin(.5);
     let f=document.createElement('div');f.style.cssText='box-sizing:border-box;width:430px;padding:24px 28px;background:rgba(248,231,199,.78);border:1px solid #d3b987;border-radius:18px;box-shadow:0 12px 28px rgba(61,39,25,.14);text-align:center;font:17px Arial,Helvetica,sans-serif;color:#38271d';
+    // Keep keyboard events from reaching Phaser while the user is working in the account form.
+    // Stopping propagation does not block normal typing, editing, or browser shortcuts.
+    f.addEventListener('keydown',event=>event.stopPropagation(),true);
+    f.addEventListener('keyup',event=>event.stopPropagation(),true);
     const inputStyle='box-sizing:border-box;width:100%;padding:15px 16px;margin:0 0 14px;background:#fffdf8;border:2px solid #c9b48d;border-radius:10px;font:17px Arial,Helvetica,sans-serif;color:#38271d;outline:none;';
     f.innerHTML='<div style="margin:0 0 18px;color:#765334;font-size:14px;font-weight:bold;letter-spacing:1.4px">'+(signup?'CREATE ACCOUNT':'YOUR ADVENTURE')+'</div><input data-name placeholder="Username" autocomplete="name" aria-label="Username" style="display:'+(signup?'block':'none')+';'+inputStyle+'"><input data-email type="email" placeholder="Email address" autocomplete="email" aria-label="Email address" style="'+inputStyle+'"><input data-password type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" style="'+inputStyle+'"><button data-submit style="box-sizing:border-box;width:100%;padding:15px 22px;background:#704c3c;color:#fff8e9;border:2px solid #4b3024;border-radius:10px;font:bold 18px Arial,Helvetica,sans-serif;cursor:pointer;box-shadow:0 3px 0 #4b3024">'+(signup?'Create account':'Log in')+'</button><button data-switch style="margin:18px 0 10px;border:0;background:transparent;color:#285374;text-decoration:underline;font:bold 16px Arial,Helvetica,sans-serif;cursor:pointer">'+(signup?'Already have an account? Log in':'New here? Create an account')+'</button><div><button data-guest style="padding:11px 20px;background:#e8d4ad;color:#493628;border:1px solid #b99a69;border-radius:9px;font:bold 15px Arial,Helvetica,sans-serif;cursor:pointer">Continue as guest</button></div><div data-status role="status" aria-live="polite" style="min-height:26px;margin-top:14px;color:#842c24;font-size:15px;line-height:1.45;overflow-wrap:anywhere"></div>';
     // Add a clear focus ring for keyboard navigation and an inviting hover response.
@@ -222,29 +231,29 @@ export class Start extends Phaser.Scene {
     else{g.fillStyle(0x78a85b).fillRect(0,0,1280,720);g.fillStyle(0xd0b77d).fillRoundedRect(0,500,1280,115,45);for(let i=0;i<8;i++){let x=70+i*165;g.fillStyle(0x2e6740).fillCircle(x,170+(i%2)*60,55);g.fillStyle(0x715037).fillRect(x-8,215+(i%2)*60,16,85);}}
     this.ui.add(g);
   }
-  beginMove(sx,sy,tx,ty,label,next){this.actor=this.avatar(sx,sy,1.1);this.move={x:tx,y:ty,label,next};this.hint=this.text(640,655,'Move with arrow keys or WASD',19,'#fff8e9',{fontStyle:'bold',backgroundColor:'#1d2935',padding:{x:14,y:8}}).setOrigin(.5);this.eButton=this.button(tx,Phaser.Math.Clamp(ty-48,48,670),48,40,'E',()=>this.interact(),true);this.eButton.setVisible(false);}
+  beginMove(sx,sy,tx,ty,label,next){this.actor=this.avatar(sx,sy,1.1);this.move={x:tx,y:ty,label,next};this.hint=this.text(640,655,'Move with the arrow keys',19,'#fff8e9',{fontStyle:'bold',backgroundColor:'#1d2935',padding:{x:14,y:8}}).setOrigin(.5);this.eButton=this.button(tx,Phaser.Math.Clamp(ty-48,48,670),48,40,'E',()=>this.interact(),true);this.eButton.setVisible(false);}
   // Interact only when the player is close to the selected destination.
-  handleInteractKey(){if(this.move&&this.actor&&!this.dialogOpen&&Phaser.Math.Distance.Between(this.actor.x,this.actor.y,this.move.x,this.move.y)<115)this.interact();}
+  handleInteractKey(){if(!this.isTextEntryFocused()&&this.move&&this.actor&&!this.dialogOpen&&Phaser.Math.Distance.Between(this.actor.x,this.actor.y,this.move.x,this.move.y)<115)this.interact();}
   interact(){if(!this.move)return;const action=this.move.next;if(typeof action==='function')action();else if(Number.isInteger(action))this.show(action);}
 
   complete(k){if(!this.progress.completed.includes(k))this.progress.completed.push(k);this.save();}
   world(screenTitle,kind){this.sceneryForWorld(kind);this.hud();this.text(640,95,screenTitle,28,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);}
-  room(){this.world('A quiet morning at home','room');const skipReminder=!!this.skipRoomReminderOnce;this.skipRoomReminderOnce=false;const returning=this.progress.completed.includes('room')&&!skipReminder;this.complete('room');if(returning){this.message('Mission reminder','Go rescue Princess Saadong. Visit the palace and follow the map to continue your adventure.',16);return;}this.startDialogue([['You','Welcome! Begin your journey to save Princess Saadong.'],['You','Use the arrow keys or WASD to walk through the hallway at the bottom, then press E.']],()=>this.beginMove(520,470,640,625,'leave through the hallway',13));}
+  room(){this.world('A quiet morning at home','room');const skipReminder=!!this.skipRoomReminderOnce;this.skipRoomReminderOnce=false;const returning=this.progress.completed.includes('room')&&!skipReminder;this.complete('room');if(returning){this.message('Mission reminder','Go rescue Princess Saadong. Visit the palace and follow the map to continue your adventure.',16);return;}this.startDialogue([['You','Welcome! Begin your journey to save Princess Saadong.'],['You','Use the arrow keys to walk through the hallway at the bottom, then press E.']],()=>this.beginMove(520,470,640,625,'leave through the hallway',13));}
   dialogueScreen(kind,npcName,npcColor,lines,next,npcKey=null,playerScale=1.1,playerY=470){
     this.sceneryForWorld(kind);this.hud();if(npcKey&&this.textures.exists(npcKey)){const portrait=this.add.image(900,390,npcKey).setDisplaySize(150,260);this.ui.add(portrait);}else this.npc(880,390,npcName,npcColor);this.avatar(400,playerY,playerScale);this.startDialogue(lines,()=>this.show(next));
   }
-  villageDialogue(){this.dialogueScreen('village','Hulubalang',0x344d70,[['Hulubalang','Good day, sir. Sultan Abdullah would like to meet you. Please follow me to the palace.']],14,'hulubalang',1.55,390);}
+  villageDialogue(){this.sceneryForWorld('village');this.hud();this.startDialogue([['Hulubalang','Good day, sir. Raja Abdullah would like to meet you. Please follow me to the palace.']],()=>this.show(14));}
   palaceDialogue(){
-    // The throne room already shows Sultan Abdullah seated; avoid duplicate character PNG overlays.
+    // The throne room already shows Raja Abdullah seated; avoid duplicate character PNG overlays.
     this.sceneryForWorld('castle');this.hud();
-    this.startDialogue([['Sultan Abdullah','King Narai has abducted Princess Saadong. Please travel to Ayutthaya and rescue her.'],['Sultan Abdullah','First, earn coins from Pak Yong and buy a Kijang at the village shop.'],['Sultan Abdullah','You also need Bunga Melur. Visit Tok Wak in her garden and complete her quiz to receive it.'],['Sultan Abdullah','Take these items with you, then face King Narai and prove your pointer skills.']],()=>this.show(15));
+    this.startDialogue([['Raja Abdullah','King Narai has abducted Princess Saadong. Please travel to Ayutthaya and rescue her.'],['Raja Abdullah','First, earn coins from Pak Yong and buy a Kijang at the village shop.'],['Raja Abdullah','You also need Bunga Melur. Visit Tok Wak in her garden and complete her quiz to receive it.'],['Raja Abdullah','Take these items with you, then face King Narai and prove your pointer skills.']],()=>this.show(15));
   }
-  mission(){this.scenery();this.hud();this.rounded(640,370,790,520);this.text(640,140,'Main Mission',32,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);let a=[['Find Pak Yong','pakYong'],['Buy a Kijang','kijang'],['Obtain Bunga Melur','bunga'],['Speak with King Narai','king'],['Rescue Princess Saadong','rescue']];a.forEach(([s,k],i)=>{let done=this.progress.completed.includes(k);this.text(340,230+i*64,done?'✓':'○',24,done?'#367746':'#6b5943');this.text(390,234+i*64,s,19);});this.button(640,590,210,48,'Back to Kota Jembal',()=>this.show(16));}
+  mission(){this.scenery();this.hud();this.rounded(640,370,790,520);this.text(640,140,'Main Mission',32,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);let a=[['Find Pak Yong','pakYong'],['Buy a Kijang','kijang'],['Obtain Bunga Melur','bunga'],['Speak with King Narai','king'],['Rescue Princess Saadong','rescue']];a.forEach(([s,k],i)=>{let done=this.progress.completed.includes(k);this.text(340,230+i*64,done?'✓':'○',24,done?'#367746':'#6b5943');this.text(390,234+i*64,s,19);});this.button(640,590,210,48,'Back to Kota Jelasin',()=>this.show(16));}
   // Peta Jembal menggunakan peta ilustrasi dan penanda lokasi yang boleh dipilih untuk berjalan.
   map(){
     this.sceneryForWorld('village');this.hud();
     this.rounded(165,82,310,70,0xf2dfb8,0x8d6034);
-    this.text(165,82,'Kota Jembal',27,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
+    this.text(165,82,'Kota Jelasin',27,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
     this.beginMove(520,300,-1000,-1000,'',()=>{});
     const locations=[
       {x:286,y:385,label:'Home',target:12},
@@ -280,13 +289,14 @@ export class Start extends Phaser.Scene {
       ? 'Welcome! Answer all ten questions correctly, and I will reward you with 100 coins. Are you ready?'
       : 'Welcome, traveler. Answer all five questions correctly, and I will reward you with 50 coins and Bunga Melur. Are you ready?';
     this.hud();
-    this.avatar(400,390,1.4);
-    this.npc(900,385,speaker);
-    this.button(365,42,190,42,'← Back to Jembal',()=>{this.quizIntroStage=null;this.show(16,false);});
+    // Pak Yong's new house artwork already contains both characters; do not draw duplicate sprites.
+    // Both character artworks are part of the custom Pak Yong and Tok Wak backgrounds.
+    if(!this.textures.exists(pakYong?'pakyong_house':'tokwak_gardens')){this.avatar(400,390,1.4);this.npc(900,385,speaker);}
+    this.button(365,42,190,42,'← Back to Kota Jelasin',()=>{this.quizIntroStage=null;this.show(16,false);});
     this.startDialogue([[speaker,line]],()=>{this.quizIntroStage=null;this.show(stage,false);});
   }
   mapHouses(){if(this.hasSceneBackground)return;let g=this.add.graphics();for(let i=0;i<6;i++){let x=240+(i%3)*280,y=190+Math.floor(i/3)*280;g.fillStyle(0x946343).fillRect(x,y,120,75);g.fillStyle(0x5a3b2b).fillTriangle(x-10,y,x+60,y-48,x+130,y);g.fillStyle(0x235a36).fillCircle(x-30,y+94,25);}this.ui.add(g);}
-  npc(x,y,label,color=0x355276){const key=label==='Hulubalang'?'hulubalang':label==='King Narai'?'King_Narai1':label==='Sultan Abdullah'?'sultan_abdullah':label==='Pak Yong'?'pakyong':label==='Tok Wak'?'tokwak':null;let a;if(key&&this.textures.exists(key)){a=this.add.container(x,y);a.add(this.add.image(0,0,key).setDisplaySize(120,200));this.ui.add(a);}else a=this.avatar(x,y,1.1);this.text(x,y+80,label,16,'#fff1d2',{backgroundColor:'#30251f',padding:{x:7,y:4}}).setOrigin(.5);return a;}
+  npc(x,y,label,color=0x355276){const key=label==='Hulubalang'?'hulubalang':label==='King Narai'?'King_Narai1':label==='Raja Abdullah'?'sultan_abdullah':label==='Pak Yong'?'pakyong':label==='Tok Wak'?'tokwak':null;let a;if(key&&this.textures.exists(key)){a=this.add.container(x,y);a.add(this.add.image(0,0,key).setDisplaySize(120,200));this.ui.add(a);}else a=this.avatar(x,y,1.1);this.text(x,y+80,label,16,'#fff1d2',{backgroundColor:'#30251f',padding:{x:7,y:4}}).setOrigin(.5);return a;}
   quiz(stage) { return quiz.call(this, stage); }
   answer(stage, choice, correct) { return answer.call(this, stage, choice, correct); }
   // Hantar keputusan gagal ke popup kuiz yang berada dalam modul soalan.
@@ -302,14 +312,14 @@ export class Start extends Phaser.Scene {
     this.text(885,225,'Kijang',25,'#38271d',{fontFamily:'Arial, Helvetica, sans-serif',fontStyle:'bold'}).setOrigin(.5);
     this.text(885,267,`Price: 135 coins · You have ${this.progress.coins}`,18,'#38271d',{fontFamily:'Arial, Helvetica, sans-serif',align:'center',wordWrap:{width:360}}).setOrigin(.5);
     // Keep the purchase option available so the Seller can explain when funds are short.
-    this.button(885,350,280,46,this.progress.kijang?'Return to Jembal map':'Buy Kijang · 135 coins',()=>this.buyKijang());
-    this.button(885,410,280,42,'Back to Jembal',()=>this.show(16));
+    this.button(885,350,280,46,this.progress.kijang?'Return to Kota Jelasin map':'Buy Kijang · 135 coins',()=>this.buyKijang());
+    this.button(885,410,280,42,'Back to Kota Jelasin',()=>this.show(16));
   }
   drawItemIcon(x,y,item){let c=this.add.circle(x,y,35,item==='Kijang'?0xa97334:0x5b8b50).setStrokeStyle(3,0x65452c);this.ui.add(c);this.text(x,y,item==='Kijang'?'K':'✿',26,'#fff1d2').setOrigin(.5);}
   // Potong 135 mata sekali sahaja dan sambung ke Tok Wak jika kuiznya belum selesai.
   buyKijang(){if(this.progress.kijang){this.show(16);return;}if(this.progress.coins<135){this.startDialogue([['Seller','You do not have enough coins. Please leave the shop and earn more coins before you come back.']],()=>{});return;}this.progress.coins-=135;this.progress.kijang=true;if(!this.progress.inventory.includes('Kijang'))this.progress.inventory.push('Kijang');this.complete('kijang');this.save();this.message('Kijang purchased!','You bought a Kijang for 135 coins. It has been added to your inventory.');}
   // Tiket 15 mata diperlukan sebelum kapal membawa pemain ke Harbor Ayutthaya.
-  harbor(){this.sceneryForWorld('water');this.hud();this.button(390,42,190,42,'← Back to Jembal',()=>this.show(16));this.text(640,130,'Jembal Harbor',30,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,555,`Points: ${this.progress.coins}`,18,'#fff1d2',{align:'center'}).setOrigin(.5);this.button(640,620,300,48,this.progress.ticketPurchased?'Board the boat':'Buy boat ticket - 15 points',()=>this.buyBoatTicket());}
+  harbor(){this.sceneryForWorld('water');this.hud();this.button(390,42,190,42,'← Back to Kota Jelasin',()=>this.show(16));this.text(640,130,'Kota Jelasin Harbor',30,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,555,`Points: ${this.progress.coins}`,18,'#fff1d2',{align:'center'}).setOrigin(.5);this.button(640,620,300,48,this.progress.ticketPurchased?'Board the boat':'Buy boat ticket - 15 points',()=>this.buyBoatTicket());}
   // Tiket dibayar sekali; pembelian menukar scene ke latar Harbor Ayutthaya.
   buyBoatTicket(){if(this.progress.ticketPurchased){this.show(23);return;}if(this.progress.coins<15){this.message('Not enough points','You need 15 points for the boat ticket.');return;}this.progress.coins-=15;this.progress.ticketPurchased=true;if(!this.progress.inventory.includes('Boat Ticket'))this.progress.inventory.push('Boat Ticket');this.complete('ticket');this.save();this.show(23); }
   boat(x,y){let g=this.add.graphics();g.fillStyle(0x67452d).fillTriangle(x-145,y+45,x+145,y+45,x+90,y+100);g.fillStyle(0xe2d4ae).fillTriangle(x-25,y-80,x-20,y+35,x+70,y+35);g.fillStyle(0x73503c).fillRect(x-10,y-100,12,145);this.ui.add(g);}
@@ -318,7 +328,7 @@ export class Start extends Phaser.Scene {
   // Dock seterusnya dikunci jika pemain belum membeli tiket kapal.
   dock(){if(!this.progress.ticketPurchased){this.show(22);this.message('Ticket required','Buy the 15-point ticket before travelling.');return;}this.sceneryForWorld('water');this.hud();this.text(640,130,'Harbor Ayutthaya',30,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.avatar(230,430,.9);this.button(640,620,260,48,'Travel to the capital',()=>this.show(25));}
   capital(){this.sceneryForWorld('castle');this.hud();this.text(640,140,'Capital of Siam',31,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.button(640,620,250,48,'Enter the palace',()=>{const required=['Kijang','Bunga Melur','Serunai'];const missing=required.filter(item=>!this.progress.inventory.includes(item));if(missing.length)this.message('The castle gate is sealed','Collect these items before entering: '+missing.join(', '));else this.show(26);});}
-  king(){const required=['Kijang','Bunga Melur','Serunai'];const missing=required.filter(item=>!this.progress.inventory.includes(item));if(missing.length)return this.message('The castle gate is sealed','Collect these items before entering: '+missing.join(', '));this.dialogueScreen('castle','King Narai',0x8d3d36,[['King Narai','Who are you, and why have you come here?'],['You','I have come to rescue Princess Saadong.'],['King Narai','Play the serunai and prove your pointer skills!']],27,'King_Narai1');this.complete('king');}
+  king(){const required=['Kijang','Bunga Melur','Serunai'];const missing=required.filter(item=>!this.progress.inventory.includes(item));if(missing.length)return this.message('The castle gate is sealed','Collect these items before entering: '+missing.join(', '));this.hud();this.startDialogue([['King Narai','Who are you, and why have you come here?'],['You','I have come to rescue Princess Saadong.'],['King Narai','Play the serunai and prove your pointer skills!']],()=>this.show(27));this.complete('king');}
   kingFaints(){
     // Hentikan lagu apabila Raja Narai rebah dan beri Cucuk Sanggul secara automatik.
     this.stopSerunai();
@@ -342,12 +352,14 @@ export class Start extends Phaser.Scene {
     okRect.on('pointerdown',()=>{
       popup.destroy();this.dialogOpen=false;
       this.beginMove(420,540,1110,270,'enter the princess room',()=>this.show(30));
+      // Match the player's size more closely to the guards already drawn in this throne room.
+      this.actor.setScale(.75);
     });
     ok.add([okRect,okText]);popup.add(ok);this.ui.add(popup);
   }
   collectCucuk(){this.hud();this.homeButton();this.text(640,130,'Find the Cucuk Sanggul and reach the door',25,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);const item=this.add.image(760,390,'cucuk_sanggul').setDisplaySize(92,200).setInteractive({useHandCursor:true});this.ui.add(item);item.on('pointerdown',()=>this.pickCucuk());this.text(760,510,'Press E or click to pick up',15,'#fff1d2',{backgroundColor:'#30251f',padding:{x:7,y:4}}).setOrigin(.5);this.beginMove(340,540,760,390,'pick up the Cucuk Sanggul',()=>this.pickCucuk());}
   pickCucuk(){if(!this.progress.inventory.includes('Cucuk Sanggul'))this.progress.inventory.push('Cucuk Sanggul');this.save();this.move={x:1080,y:330,label:'reach the door',next:()=>this.show(30)};this.hint.setText('Move to the door and press E');this.eButton.setVisible(false);this.text(1080,300,'Door',18,'#fff1d2',{backgroundColor:'#30251f',padding:{x:7,y:4}}).setOrigin(.5);}
-  princess(){this.hud();this.homeButton();if(!this.progress.inventory.includes('Cucuk Sanggul'))return this.message('You need the Cucuk Sanggul','Return to the room and collect the item first.');if(this.textures.exists('saadong'))this.ui.add(this.add.image(900,400,'saadong').setDisplaySize(175,260));else this.npc(900,405,'Princess Saadong',0x8e3434);this.avatar(400,470,1.1);this.startDialogue([['Princess Saadong','Thank you for rescuing me!'],['You','Let us return to Jembal together.']],()=>{this.complete('rescue');this.progress.completedAt=new Date().toISOString();this.show(31);});}
+  princess(){this.hud();this.homeButton();if(!this.progress.inventory.includes('Cucuk Sanggul'))return this.message('You need the Cucuk Sanggul','Return to the room and collect the item first.');this.startDialogue([['Princess Saadong','Thank you for rescuing me!'],['You','Let us return to Kota Jelasin together.']],()=>{this.complete('rescue');this.progress.completedAt=new Date().toISOString();this.show(31);});}
   finish() { return finishAchievement.call(this, defaults); }
   drawBadge(x, y, label, earned) { return drawBadge.call(this, x, y, label, earned); }
   startDialogue(lines,done){

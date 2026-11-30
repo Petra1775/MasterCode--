@@ -36,18 +36,21 @@ export function quiz(stage) {
 
     const question = questions[attempt.index];
     const title = stage === 17 ? 'Quiz 1 · Pak Yong' : 'Quiz 2 · Tok Wak';
+    // Put Tok Wak's quiz on the left so the characters in her garden remain visible.
+    const panelX = stage === 21 ? 285 : 995;
+    const questionX = stage === 21 ? 70 : 780;
     this.hud();
     // Keep a clear route back to the Jembal map if the player entered by mistake.
-    this.button(640, 45, 190, 40, '← Back to Jembal', () => this.show(16, false));
-    this.rounded(995, 370, 510, 570, 0x10283a, 0xb58b4e);
-    this.text(995, 120, `${title}  ${attempt.index + 1}/${questions.length}`, 21, '#f2d89f', {
+    this.button(640, 45, 220, 40, '← Back to Kota Jelasin', () => this.show(16, false));
+    this.rounded(panelX, 370, 510, 570, 0x10283a, 0xb58b4e);
+    this.text(panelX, 120, `${title}  ${attempt.index + 1}/${questions.length}`, 21, '#f2d89f', {
         fontStyle: 'bold', align: 'center', wordWrap: { width: 450 }
     }).setOrigin(.5);
-    this.text(780, 185, question[0], 20, '#fff5dc', { wordWrap: { width: 430 } });
-    question[1].forEach((choice, index) => this.button(995, 300 + index * 76, 445, 58,
+    this.text(questionX, 185, question[0], 20, '#fff5dc', { wordWrap: { width: 430 } });
+    question[1].forEach((choice, index) => this.button(panelX, 300 + index * 76, 445, 58,
         `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2])));
-    this.text(995, 595, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 14, '#f2d89f', { align: 'center' }).setOrigin(.5);
-    this.npc(280, 480, stage === 17 ? 'Pak Yong' : 'Tok Wak', 0x70502f);
+    this.text(panelX, 595, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 14, '#f2d89f', { align: 'center' }).setOrigin(.5);
+    // Both custom house and garden backgrounds already include the player and their host.
 }
 
 // Kira satu markah bagi setiap jawapan betul dan semak keputusan selepas semua soalan.

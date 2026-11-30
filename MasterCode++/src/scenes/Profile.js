@@ -44,7 +44,7 @@ export function drawProgress(scene) {
         const shownItems = inventory.slice(0, 4);
         shownItems.forEach((item, i) => {
             const x = 365 + i * 183;
-            const key = item === 'Bunga Melur' ? 'bunga_melur' : item === 'Cucuk Sanggul' ? 'cucuk_sanggul' : item === 'Kijang' ? 'kijang' : item === 'Serunai' ? 'serunai' : null;
+            const key = item === 'Bunga Melur' ? 'bunga_melur' : item === 'Cucuk Sanggul' ? 'cucuk_sanggul' : item === 'Kijang' ? 'kijang' : item === 'Serunai' ? 'serunai' : item === 'Boat Ticket' ? 'boat_ticket' : null;
             if (key) addImage(scene, key, x, 400, 60, 60);
             else scene.drawItemIcon(x, 400, item);
             scene.text(x, 446, item, 15, '#4b2d22', {
@@ -67,7 +67,11 @@ export function drawProgress(scene) {
     ];
     badges.forEach(([label, earned], i) => {
         const x = 390 + i * 167;
-        scene.drawBadge(x, 574, label, earned);
+        const badgeKey = ({ 'First Steps': 'badge_firststep', 'Pointer Adept': 'badge_pointeradept', Explorer: 'badge_explorer', Rescuer: 'badge_rescuer' })[label];
+        if (scene.textures.exists(badgeKey)) {
+            scene.ui.add(scene.add.image(x, 574, badgeKey).setDisplaySize(58, 58).setAlpha(earned ? 1 : 0.38));
+            scene.text(x, 616, label, 13, '#4b2d22', { align: 'center' }).setOrigin(0.5);
+        } else scene.drawBadge(x, 574, label, earned);
         scene.text(x, 638, earned ? 'Earned' : 'Locked', 12, earned ? '#4b7b4e' : '#85755e', { align: 'center' }).setOrigin(0.5);
     });
 }
@@ -76,21 +80,22 @@ export function drawGuide(scene) {
     scene.overlay('How to play', 'A quick guide to moving through the story and its challenges');
     scene.homeButton();
     const instructions = [
-        ['Move', 'Use arrow keys or WASD to move. Press Esc to return to the main menu.'],
+        ['Move', 'Use the arrow keys to move. Press Esc to return to the main menu.'],
         ['Interact', 'Walk near a door, character, or object. Press E when the prompt appears.'],
         ['Quizzes', 'Choose an answer. A correct answer earns coins or story items; a wrong answer costs a heart.'],
         ['Pointer challenge', 'Type C++ code and check your answer. Read the instructions carefully before submitting.'],
-        ['Progress', 'Open Progress from the home screen or press P to see coins, XP, items, and badges.']
+        ['Progress', 'Open Progress or press P to see coins, XP, items, and badges.'],
+        ['Main Mission', 'Press C or choose C · Mission to view Raja Abdullah’s mission checklist.']
     ];
     instructions.forEach(([heading, body], i) => {
         // Lay the five instructions out as balanced cards with readable line lengths.
         const column = i % 2;
         const row = Math.floor(i / 2);
-        const x = i === 4 ? 640 : (column === 0 ? 420 : 860);
+        const x = column === 0 ? 420 : 860;
         const y = 238 + row * 132;
-        scene.rounded(x, y, i === 4 ? 760 : 400, 108, 0xfffbf3, 0xd2bd95);
+        scene.rounded(x, y, 400, 108, 0xfffbf3, 0xd2bd95);
         scene.text(x, y - 25, heading, 19, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
-        scene.text(x, y + 12, body, 16, '#4b2d22', { align: 'center', wordWrap: { width: i === 4 ? 700 : 350 } }).setOrigin(.5);
+        scene.text(x, y + 12, body, 16, '#4b2d22', { align: 'center', wordWrap: { width: 350 } }).setOrigin(.5);
     });
 }
 

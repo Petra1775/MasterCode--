@@ -18,7 +18,7 @@ export class Game extends Phaser.Scene {
         this.makePlayer();
         this.makeHud();
         this.cursors = this.input.keyboard.createCursorKeys();
-        this.keys = this.input.keyboard.addKeys('W,A,S,D,E,P,ESC');
+        this.keys = this.input.keyboard.addKeys('E,P,ESC');
         this.refreshHud();
         this.events.once('shutdown', () => this.domOverlay?.remove());
     }
@@ -27,10 +27,10 @@ export class Game extends Phaser.Scene {
         const w = this.scale.width, h = this.scale.height;
         createTileWorld(this, this.progress.level);
         this.add.rectangle(w / 2, 31, w, 62, 0x16251d, 0.78).setDepth(-5);
-        this.add.text(34, 21, this.progress.level === 1 ? 'JEMBAL VILLAGE' : this.progress.level === 2 ? 'HAUNTED GARDEN' : 'SERUNAI FOREST', {
+        this.add.text(34, 21, this.progress.level === 1 ? 'KOTA JELASIN' : this.progress.level === 2 ? 'HAUNTED GARDEN' : 'SERUNAI FOREST', {
             fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '25px', fontStyle: 'bold', color: '#fff0cc', stroke: '#37251a', strokeThickness: 4
         }).setDepth(-4);
-        this.add.text(34, h - 42, 'WASD / Arrow keys: move     E: interact     P: progress', {
+        this.add.text(34, h - 42, 'Arrow keys: move     E: interact     P: progress', {
             fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '17px', color: '#fff5dc', stroke: '#302319', strokeThickness: 3
         }).setDepth(8);
         this.add.text(w - 30, h - 42, 'ESC: menu', { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '17px', color: '#fff5dc' }).setOrigin(1, 0).setDepth(8)
@@ -46,12 +46,12 @@ export class Game extends Phaser.Scene {
             this.addLandmark(910, 255, '🧙', 'Tok Wak', 'witch');
             this.addLandmark(300, 500, '🌼', 'Bunga Melur', 'flower');
             this.addLandmark(1080, 515, '🎶', 'Road to the forest', 'road');
-            this.addLandmark(150, 540, '🏡', 'Road back to Jembal Village', 'home');
+            this.addLandmark(150, 540, '🏡', 'Road back to Kota Jelasin', 'home');
             this.add.text(700, 120, 'Find Tok Wak in the quiet garden', { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '23px', color: '#fff4d5', stroke: '#263121', strokeThickness: 4 }).setDepth(-2);
         } else {
             this.addLandmark(960, 290, '🎵', 'Serunai', 'flute');
             this.addLandmark(310, 500, '👑', 'Puteri Saadong', 'princess');
-            this.addLandmark(150, 540, '🏡', 'Road back to Jembal Village', 'home');
+            this.addLandmark(150, 540, '🏡', 'Road back to Kota Jelasin', 'home');
             this.add.text(695, 126, 'Sound the flute to break the curse', { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '22px', color: '#fff4d5', stroke: '#201c36', strokeThickness: 4 }).setDepth(-2);
         }
     }
@@ -92,10 +92,10 @@ export class Game extends Phaser.Scene {
         if (!this.player || this.busy) return;
         const speed = 3.3;
         let dx = 0, dy = 0;
-        if (this.cursors.left.isDown || this.keys.A.isDown) dx--;
-        if (this.cursors.right.isDown || this.keys.D.isDown) dx++;
-        if (this.cursors.up.isDown || this.keys.W.isDown) dy--;
-        if (this.cursors.down.isDown || this.keys.S.isDown) dy++;
+        if (this.cursors.left.isDown) dx--;
+        if (this.cursors.right.isDown) dx++;
+        if (this.cursors.up.isDown) dy--;
+        if (this.cursors.down.isDown) dy++;
         const length = Math.hypot(dx, dy) || 1;
         this.player.x = Phaser.Math.Clamp(this.player.x + dx / length * speed, 70, 1210);
         this.player.y = Phaser.Math.Clamp(this.player.y + dy / length * speed, 120, 650);

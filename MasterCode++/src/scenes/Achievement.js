@@ -25,11 +25,10 @@ export function finishAchievement() {
         align: 'center', wordWrap: { width: 840 }
     }).setOrigin(0.5);
 
-    // Highlight the three progress measures students are likely to check first.
+    // Keep the celebration focused on elapsed time and learning experience.
     const stats = [
-        { x: 390, label: 'Journey time', value: duration, color: '#35536b' },
-        { x: 640, label: 'Experience', value: `${this.progress.xp ?? 0} XP`, color: '#416e55' },
-        { x: 890, label: 'Coins', value: String(this.progress.coins ?? 0), color: '#a66d17' }
+        { x: 515, label: 'Journey time', value: duration, color: '#35536b' },
+        { x: 765, label: 'Experience', value: `${this.progress.xp ?? 0} XP`, color: '#416e55' }
     ];
     stats.forEach(({ x, label, value, color }) => {
         this.rounded(x, 280, 220, 112, 0xffffff, 0xd8c9aa);
@@ -60,6 +59,12 @@ export function finishAchievement() {
 }
 
 export function drawBadge(x, y, label, earned) {
+    const badgeKey = ({ 'First Steps': 'badge_firststep', 'Pointer Adept': 'badge_pointeradept', Explorer: 'badge_explorer', Rescuer: 'badge_rescuer' })[label];
+    if (badgeKey && this.textures.exists(badgeKey)) {
+        this.ui.add(this.add.image(x, y, badgeKey).setDisplaySize(64, 64).setAlpha(earned ? 1 : 0.38));
+        this.text(x, y + 43, label, 16, '#4b2d22', { align: 'center' }).setOrigin(0.5);
+        return;
+    }
     this.ui.add(this.add.circle(x, y, 30, earned ? 0xd7a446 : 0x99958a)
         .setStrokeStyle(3, 0x60462b));
     this.text(x, y - 10, earned ? '★' : '·', 24, '#fff5dc').setOrigin(0.5);

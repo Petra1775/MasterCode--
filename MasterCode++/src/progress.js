@@ -1,4 +1,4 @@
-import { getSupabase } from './supabase.js';
+import { getSupabase, getSupabaseLoadError } from './supabase.js';
 
 const LOCAL_KEY_PREFIX = 'codemaster-plus-plus-progress-v1:';
 let saveQueue = Promise.resolve();
@@ -71,7 +71,9 @@ export async function saveProgress(progress, { syncCloud = true } = {}) {
 
 export async function signIn(email, password) {
     const client = await getSupabase();
-    if (!client) throw new Error('Add your Supabase URL and anon key in src/supabase.js first.');
+    if (!client) throw new Error(getSupabaseLoadError()
+        ? 'Could not load the Supabase login library. Check your internet connection or try another network, then reload the game.'
+        : 'Supabase URL or publishable key is missing in src/supabase.js.');
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
     return data.user;
@@ -79,7 +81,9 @@ export async function signIn(email, password) {
 
 export async function signUp(email, password, fullName) {
     const client = await getSupabase();
-    if (!client) throw new Error('Add your Supabase URL and anon key in src/supabase.js first.');
+    if (!client) throw new Error(getSupabaseLoadError()
+        ? 'Could not load the Supabase signup library. Check your internet connection or try another network, then reload the game.'
+        : 'Supabase URL or publishable key is missing in src/supabase.js.');
     const { data, error } = await client.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
     if (error) throw error;
     return data.user;
