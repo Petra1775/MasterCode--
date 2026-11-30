@@ -37,7 +37,6 @@ export class Start extends Phaser.Scene {
     this.load.audio('serunai_song','assets/serunai.mp3.mp3');
   }
   async create(){
-    try{localStorage.removeItem('codemaster-progress-v1');localStorage.removeItem('codemaster-plus-plus-progress-v1');}catch{}
     try{this.authenticatedUser=await currentUser();}catch(error){console.warn('Could not check the signed-in account.',error);this.authenticatedUser=null;}
     let saved={};
     if(this.authenticatedUser){try{saved=await loadProgress();}catch(error){console.warn('Progress load failed; using account defaults.',error);}}
@@ -211,6 +210,9 @@ export class Start extends Phaser.Scene {
         this.authenticatedUser=await currentUser();
         if(!this.authenticatedUser){status.textContent='Account created. Confirm your email, then log in to save progress.';submit.disabled=false;return;}
         const cloudProgress=await loadProgress();this.progress={...defaults(),...cloudProgress,username:signup?name:(cloudProgress.username||name||'Adventurer'),email};
+        // The saved account snapshot may contain an older inventory without the starting Serunai.
+        if(!Array.isArray(this.progress.inventory))this.progress.inventory=[];
+        if(!this.progress.inventory.includes('Serunai'))this.progress.inventory.unshift('Serunai');
         await saveProgress(this.progress);this.show(3);
       }catch(error){status.textContent=error.message||'Account sign-in failed. You can continue as a guest.';submit.disabled=false;}
     };
