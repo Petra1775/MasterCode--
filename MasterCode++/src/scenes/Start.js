@@ -37,16 +37,10 @@ export class Start extends Phaser.Scene {
     this.load.audio('serunai_song','assets/serunai.mp3.mp3');
   }
   async create(){
-    try{this.authenticatedUser=await currentUser();}catch(error){console.warn('Could not check the signed-in account.',error);this.authenticatedUser=null;}
-    let saved={};
-    if(this.authenticatedUser){try{saved=await loadProgress();}catch(error){console.warn('Progress load failed; using account defaults.',error);}}
-    // Satukan nilai lama points/lives dengan coins/hearts supaya HUD sentiasa baca satu nilai kanonik.
-    const restored=this.authenticatedUser?saved:{};
-    const restoredCoins=Number(restored.coins??restored.points??0);
-    const restoredHearts=Number(restored.hearts??restored.lives??3);
-    this.progress={...defaults(),...restored,coins:Number.isFinite(restoredCoins)?restoredCoins:0,hearts:Number.isFinite(restoredHearts)?restoredHearts:3};this.progress.inventory??=[];this.progress.completed??=[];this.progress.badges??=[];
-    // Serunai ialah item permulaan dan sentiasa dipulihkan ke inventory.
-    if(!this.progress.inventory.includes('Serunai'))this.progress.inventory.unshift('Serunai');
+    // Draw the login screen immediately; network checks happen only after the user submits the form.
+    // Waiting for Supabase here left the deployed game showing only its dark canvas on slow networks.
+    this.authenticatedUser=null;
+    this.progress=defaults();
     if(!this.progress.startedAt)this.progress.startedAt=new Date().toISOString();
     this.muted=!!this.progress.muted;this.sound.mute=this.muted;
     this.bg=this.add.rectangle(640,360,1280,720,0x27443e).setDepth(-5);
