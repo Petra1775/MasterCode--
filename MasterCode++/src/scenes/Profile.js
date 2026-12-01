@@ -11,7 +11,7 @@ export function drawProgress(scene) {
     scene.button(1190, 42, 125, 42, '← Back', () => scene.returnFromProgress());
 
     const progress = scene.progress;
-    const completedKeys = Array.isArray(progress.completed) ? progress.completed : [];
+    const completedKeys = [...new Set([...(progress.lifetimeCompleted || []), ...(progress.completed || [])])];
     const completed = ['pakYong', 'kijang', 'bunga', 'king', 'rescue']
         .filter((key) => completedKeys.includes(key)).length;
     const metrics = [
@@ -60,10 +60,10 @@ export function drawProgress(scene) {
     scene.rounded(640, 580, 840, 140, 0xf5e5c8, 0xc39a61);
     scene.text(265, 514, 'Milestone badges', 21, '#43291f', { fontStyle: 'bold' });
     const badges = [
-        ['First Steps', completedKeys.includes('room') || completedKeys.includes('pakYong')],
-        ['Pointer Adept', completedKeys.includes('pakYong')],
-        ['Explorer', completedKeys.includes('bunga')],
-        ['Rescuer', completedKeys.includes('rescue')]
+        ['First Steps', completedKeys.includes('room') || completedKeys.includes('pakYong') || (progress.badges || []).includes('First Steps')],
+        ['Pointer Adept', completedKeys.includes('pakYong') || (progress.badges || []).includes('Pointer Adept')],
+        ['Explorer', completedKeys.includes('bunga') || (progress.badges || []).includes('Explorer')],
+        ['Rescuer', completedKeys.includes('rescue') || (progress.badges || []).includes('Rescuer')]
     ];
     badges.forEach(([label, earned], i) => {
         const x = 390 + i * 167;

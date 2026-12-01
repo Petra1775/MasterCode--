@@ -48,15 +48,34 @@ export function quiz(stage) {
     }).setOrigin(.5);
     this.text(questionX, 185, question[0], 20, '#fff5dc', { wordWrap: { width: 430 } });
     question[1].forEach((choice, index) => this.button(panelX, 300 + index * 76, 445, 58,
-        `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2])));
+        `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2], question)));
     this.text(panelX, 595, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 14, '#f2d89f', { align: 'center' }).setOrigin(.5);
     // Both custom house and garden backgrounds already include the player and their host.
 }
 
 // Kira satu markah bagi setiap jawapan betul dan semak keputusan selepas semua soalan.
-export function answer(stage, choice, correct) {
+export function answer(stage, choice, correct, question) {
+    const right = Number(choice) === Number(correct);
+    const correctText = question?.[1]?.[correct] ?? '';
+    const reasons = {
+      '&': 'The & operator returns the memory address of a variable.',
+      '*': 'The * operator dereferences a pointer and reads the value it points to.',
+      'Pointer to int': 'int* declares a pointer whose target is an integer.',
+      'nullptr': 'nullptr safely represents a pointer that currently points to no object.',
+      'Memory address': 'A pointer stores the memory address of an object.',
+      'It points to a valid object': 'Dereferencing is safe only while the pointer refers to a valid object.'
+    };
+    const explanation = reasons[correctText] || 'This is the correct C++ pointer rule for the question.';
+    this.ui.add(this.add.rectangle(640,360,1280,720,0x111820,.5).setInteractive());
+    this.rounded(640,360,700,340,0xfff4dc,0x986b3f);
+    this.text(640,260,right?'Correct answer':'Answer and explanation',28,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
+    this.text(640,330,`Correct answer: ${correctText}\n\n${explanation}`,20,'#4b2d22',{align:'center',wordWrap:{width:590},lineSpacing:8}).setOrigin(.5);
+    this.button(640,460,220,50,'Continue',()=>recordQuizAnswer(this,stage,choice,correct));
+}
+
+function recordQuizAnswer(scene, stage, choice, correct) {
     const questions = QUIZ[stage] || [];
-    let attempt = this.progress.quizAttempt;
+    let attempt = scene.progress.quizAttempt;
     if (!attempt || attempt.stage !== stage) attempt = { stage, index: 0, score: 0 };
     // Treat saved numeric strings and button indexes as numbers before comparing them.
     attempt.index = Number(attempt.index) || 0;
@@ -64,51 +83,51 @@ export function answer(stage, choice, correct) {
 
     if (Number(choice) === Number(correct)) attempt.score += 1;
     attempt.index += 1;
-    this.progress.quizAttempt = attempt;
+    scene.progress.quizAttempt = attempt;
 
     if (attempt.index < questions.length) {
-        this.save();
-        this.show(stage, false);
+        scene.save();
+        scene.show(stage, false);
         return;
     }
 
     const score = attempt.score;
     const total = questions.length;
-    this.progress.quizAttempt = null;
+    scene.progress.quizAttempt = null;
 
     if (score < total) {
-        this.save();
-        this.showQuizRetryPopup(stage, score, total);
+        scene.save();
+        scene.showQuizRetryPopup(stage, score, total);
         return;
     }
 
     if (stage === 17) {
         // Ganjaran 100 mata hanya sekali; jawapan tepat kesemua 10 diperlukan.
-        if (!this.progress.completed.includes('pakYong')) {
-            this.progress.coins += 100;
-            this.progress.xp += 100;
-            this.complete('pakYong');
-            if (!this.progress.badges.includes('Pointer Adept')) this.progress.badges.push('Pointer Adept');
+        if (!scene.progress.completed.includes('pakYong')) {
+            scene.progress.coins += 100;
+            scene.progress.xp += 100;
+            scene.complete('pakYong');
+            if (!scene.progress.badges.includes('Pointer Adept')) scene.progress.badges.push('Pointer Adept');
         }
-        this.progress.q17 = total;
-        this.save();
+        scene.progress.q17 = total;
+        scene.save();
         // Beritahu pemain ganjaran telah diterima sebelum kembali ke peta.
-        showQuizRewardPopup(this, 'Quiz 1 complete!', 'You earned 100 coins from Pak Yong.', 16);
+        showQuizRewardPopup(scene, 'Quiz 1 complete!', 'You earned 100 coins from Pak Yong.', 16);
         return;
     }
 
     if (stage === 21) {
         // Tok Wak memberi 50 mata dan Bunga Melur terus masuk ke inventori.
-        if (!this.progress.completed.includes('bunga')) {
-            this.progress.coins += 50;
-            this.progress.xp += 50;
+        if (!scene.progress.completed.includes('bunga')) {
+            scene.progress.coins += 50;
+            scene.progress.xp += 50;
         }
-        this.progress.q21 = total;
-        if (!this.progress.inventory.includes('Bunga Melur')) this.progress.inventory.push('Bunga Melur');
-        this.complete('bunga');
-        this.save();
+        scene.progress.q21 = total;
+        if (!scene.progress.inventory.includes('Bunga Melur')) scene.progress.inventory.push('Bunga Melur');
+        scene.complete('bunga');
+        scene.save();
         // Beritahu pemain ganjaran Tok Wak dan bunga yang masuk inventori.
-        showQuizRewardPopup(this, 'Quiz 2 complete!', 'You earned 50 coins and received Bunga Melur from Tok Wak.', 16, 'bunga_melur');
+        showQuizRewardPopup(scene, 'Quiz 2 complete!', 'You earned 50 coins and received Bunga Melur from Tok Wak.', 16, 'bunga_melur');
     }
 }
 

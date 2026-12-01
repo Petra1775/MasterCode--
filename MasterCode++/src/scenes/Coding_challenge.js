@@ -51,6 +51,7 @@ export function challenge() {
   const task = tasks[taskIndex];
   let secondsLeft = 30;
   let taskSettled = false;
+  let wrongTries = 0;
 
   this.hud();
   this.rounded(640, 370, 900, 585, 0x10283a, 0xb58b4e);
@@ -87,7 +88,23 @@ export function challenge() {
     }
   };
 
-  checkButton.onclick = () => finishTask(task.check(form.querySelector('[data-code]').value));
+  checkButton.onclick = () => {
+    const code = form.querySelector('[data-code]').value;
+    if (task.check(code)) return finishTask(true);
+    wrongTries += 1;
+    status.textContent = wrongTries >= 3
+      ? 'Answer: int* pointer = &number; then use cout << *pointer;. Retry this task or continue.'
+      : `Not quite. Check &, *, and cout. ${3 - wrongTries} tries until the answer is shown.`;
+    if (wrongTries >= 3 && !form.querySelector('[data-retry]')) {
+      const retry = document.createElement('button');
+      retry.dataset.retry = 'true'; retry.textContent = 'Retry this task'; retry.style.cssText = 'padding:10px 20px;margin:8px';
+      retry.onclick = () => { wrongTries = 0; status.textContent = ''; form.querySelector('[data-code]').value = ''; };
+      const next = document.createElement('button');
+      next.textContent = 'Continue'; next.style.cssText = 'padding:10px 20px;margin:8px';
+      next.onclick = () => finishTask(false);
+      form.append(retry, next);
+    }
+  };
   this.challengeTimer = this.time.addEvent({
     delay: 1000,
     loop: true,

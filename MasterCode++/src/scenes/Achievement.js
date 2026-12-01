@@ -1,5 +1,14 @@
 // Paparkan ringkasan tamat misi dalam susun atur yang jelas dan konsisten.
 export function finishAchievement() {
+    const badgeDetails = [
+        ['First Steps', this.progress.completed.includes('room'), 'Earned by starting your adventure and leaving home.'],
+        ['Pointer Adept', this.progress.completed.includes('pakYong'), 'Earned by completing Pak Yong’s pointer quiz.'],
+        ['Explorer', this.progress.completed.includes('bunga'), 'Earned by visiting Tok Wak and completing her quiz.'],
+        ['Rescuer', this.progress.completed.includes('rescue'), 'Earned by rescuing Princess Saadong.']
+    ];
+    const justEarned = badgeDetails.filter(([name, earned]) => earned && !(this.progress.badges || []).includes(name));
+    this.progress.badges ||= [];
+    justEarned.forEach(([name]) => this.progress.badges.push(name));
     this.progress.completedAt = this.progress.completedAt || new Date().toISOString();
     this.progress.gameComplete = true;
     this.save();
@@ -56,6 +65,12 @@ export function finishAchievement() {
     this.button(525, 605, 205, 46, 'Return home', () => this.show(3));
     // Begin another adventure without clearing accumulated coins, XP, items, or badges.
     this.button(755, 605, 205, 46, 'Play again', () => this.startAdventure());
+    if (justEarned.length) {
+        this.time.delayedCall(250, () => {
+            const [name,, reason] = justEarned[0];
+            this.message(`${name} badge earned!`, reason, 31);
+        });
+    }
 }
 
 export function drawBadge(x, y, label, earned) {
