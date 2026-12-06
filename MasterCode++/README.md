@@ -1,31 +1,71 @@
-# CodeMaster++ Phaser prototype
+# CodeMaster++
 
-## Run the game
+CodeMaster++ is a browser-based Phaser adventure for learning C++ pointers. Explore Kota Jelasin and Ayutthaya, complete quizzes, collect story items, and rescue Princess Saadong.
 
-Serve this folder from a local web server, then open its address in a modern browser. For example, use the VS Code **Live Server** extension and open `index.html` with Live Server. Browser modules will not run reliably when opening the HTML file directly from disk.
+## Run locally
 
-## Connect Supabase
+Serve this project folder with a local web server; browser modules do not work reliably when `index.html` is opened directly from disk.
 
-1. Create a Supabase project.
-2. Open `supabase-schema.sql` in the Supabase SQL Editor and run it.
-3. Copy the project's **Project URL** and **anon/public key** into `src/supabase.js`.
-4. Reload the game and select **Akaun / Supabase** to register or sign in.
+- In VS Code, install/use **Live Server**, right-click `index.html`, and choose **Open with Live Server**.
+- Keep `index.html`, `phaser.js`, `src/`, and `assets/` together in this project folder.
 
-The anon/public key belongs in browser code. Never use a service-role key here. The SQL enables row-level security so authenticated players can access only their own saved progress and quiz attempts. Guest progress is saved in this browser's local storage; after sign-in it is uploaded as the account's initial save when no cloud save exists.
+## Deploy on Vercel
 
-## Current playable flow
+This is a static HTML/JavaScript project, not a Next.js app.
 
-- Walk with WASD or the arrow keys; press **E** near a character or place to interact.
-- Complete the easy pointer quiz at the village shop. All three answers must be correct to earn 60 coins and 100 XP.
-- Spend 50 coins at the kijang trader, then travel to the haunted garden.
-- Pass Tok Wak's medium quiz to receive the Bunga Melur, then continue to the forest.
-- Type a C++ pointer example that declares an integer, points to it, and prints the dereferenced value. A correct solution sounds the Serunai and awards the Susuk Sanggul.
-- Visit Puteri Saadong with the three story items to finish the adventure. Press **P** to view progress and inventory.
+1. Import the GitHub repository into Vercel.
+2. Set **Root Directory** to `MasterCode++` because the project files are inside that repository folder.
+3. Choose **Other** as the framework. Leave **Build Command** blank and use the project root as the output directory (`.`).
+4. Deploy. Pushes to the connected production branch will trigger new deployments.
 
-## Modular Phaser world
+## Controls
 
-The game map is assembled as a Phaser tilemap in `src/worlds/TileWorld.js`. It has separate **Ground**, **World**, and **Above Player** layers so terrain, scenery, and foreground details can be changed independently. The tile atlas is drawn once from the palette for each level, and the level layout is generated from tile coordinates. Keep landmark positions in `Game.js` aligned with the paths in `TileWorld.js` when you move quest locations.
+- **Arrow keys:** move around the map.
+- **Touchscreen:** press and hold a direction on the on-screen D-pad to move.
+- **E:** enter a location or interact when the prompt appears.
+- **Enter** or click **Continue:** advance dialogue.
+- **C:** open the Raja Abdullah mission checklist.
+- **P** or **Progress:** open progress and inventory.
+- **Esc:** return to the main menu.
 
-The main character's seven walking poses are in `assets/main_character/walk_cycle.png`; Phaser plays them as a loop while a movement key is held and returns to the idle portrait when the player stops. To edit the poses, update the source character sheet `assets/main_character/mc.png` and regenerate the cropped cycle with the same 52 × 62 frame size used in `Start.js`.
+## Adventure flow
 
-Progress and quiz results save automatically. The Supabase project URL/key are intentionally left blank until you connect your own project.
+1. Start at home, leave through the hallway, and follow the Hulubalang to meet Raja Abdullah.
+2. Visit Pak Yong and answer all 10 pointer questions correctly to earn 100 coins and XP.
+3. Buy a Kijang in the village shop for 135 coins; bring it to King Narai as an offering.
+4. Visit Tok Wak and answer all 5 quiz questions correctly to receive Bunga Melur and 50 coins; give the flower to Princess Saadong.
+5. Buy a boat ticket for 15 coins at Kota Jelasin Harbor and travel to Ayutthaya.
+6. Go through the Ayutthaya Harbor and Siam Palace. Give King Narai the Kijang, then meet him.
+7. Complete three pointer coding tasks within 30 seconds per task. At least two correct answers pass the challenge.
+8. Collect the Cucuk Sanggul and find Princess Saadong to finish the adventure.
+
+The quizzes share the player's lives. Retrying after a failed quiz or coding challenge costs one life. A run begins with three lives.
+
+## Start Adventure and saved progress
+
+**Start Adventure** restarts the story route from home, resets run checkpoints and travel unlocks, and restores three lives. It preserves accumulated coins, XP, inventory, and earned badges. Logged-in progress is saved to Supabase. Guest progress is temporary and may be lost when the page is closed.
+
+## Supabase setup
+
+The game uses the project URL and publishable (anon) key in `src/supabase.js` for sign-up, sign-in, and account progress.
+
+1. Create or open the Supabase project.
+2. Run `supabase-schema.sql` in the Supabase SQL Editor to create the progress tables and row-level security policies.
+3. Ensure the Project URL and publishable key in `src/supabase.js` match the dashboard values. Never put a service-role key in browser code.
+4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Turn off **Confirm email** if new accounts should be accepted without email verification.
+
+The browser loads the Supabase JavaScript SDK from a CDN, so sign-in requires an internet connection. The Phaser game itself can still display its login screen if the SDK CDN is unavailable.
+
+## Project structure
+
+- `index.html` – page shell and Phaser entry point.
+- `phaser.js` – Phaser runtime.
+- `src/main.js` – Phaser game setup.
+- `src/scenes/Start.js` – menus, story scenes, maps, dialogue, and navigation.
+- `src/scenes/quiz1.js` and `src/scenes/quiz2.js` – quiz question sets and scoring.
+- `src/scenes/coding_challenge.js` – timed pointer coding tasks.
+- `src/scenes/Profile.js` – progress, guide, and profile screens.
+- `src/scenes/achievement.js` – completion screen and milestone badges.
+- `assets/` – backgrounds, character art, items, badges, and audio.
+
+When editing import paths, match file-name capitalization exactly. Vercel's Linux servers distinguish names such as `Quiz1.js` and `quiz1.js`.

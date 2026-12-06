@@ -2,28 +2,29 @@
 // Kedua-dua ujian berkongsi jumlah nyawa yang sama dalam progress pemain.
 export const QUIZ = {
   17:[
-    ['What does &number give you?',['The value','The address','A new number','nullptr'],1],
-    ['What does int* p declare?',['Pointer to int','Array','Function','Decimal'],0],
-    ['What does *p read?',['p address','Value at its address','Variable name','A new pointer'],1],
-    ['Which value means a pointer points nowhere?',['0.5','false','nullptr','empty'],2],
-    ['What must be true before dereferencing?',['Pointer refers to valid memory','It is positive','It is a string','It is long'],0],
-    ['Which stores number address in p?',['int p=number;','int* p=&number;','int& p=*number;','int p=nullptr;'],1],
-    ['If value is 8 and p=&value, what is *p?',['Address','8','nullptr','Always error'],1],
-    ['Which operator reads through a pointer?',['&','*','->>','%'],1],
-    ['How should an unused pointer be initialized?',['nullptr','true','10','empty'],0],
-    ['If p points to 10, what does cout << *p print?',['Address','10','p','nullptr'],1]
+    ['What does &number give you?',['The value','The address','A new number','nullptr'],1,'The & operator gives the memory address of number.'],
+    ['What does int* p declare?',['Pointer to int','Array','Function','Decimal'],0,'int* declares p as a pointer that can store the address of an integer.'],
+    ['What does *p read?',['p address','Value at its address','Variable name','A new pointer'],1,'The * operator dereferences p to read the value stored at its target.'],
+    ['Which value means a pointer points nowhere?',['0.5','false','nullptr','empty'],2,'nullptr is the safe value for a pointer with no target.'],
+    ['What must be true before dereferencing?',['Pointer refers to valid memory','It is positive','It is a string','It is long'],0,'Dereference a pointer only when it points to a live, valid object.'],
+    ['Which stores number address in p?',['int p=number;','int* p=&number;','int& p=*number;','int p=nullptr;'],1,'&number gets the address, and int* p stores that address.'],
+    ['If value is 8 and p=&value, what is *p?',['Address','8','nullptr','Always error'],1,'p points to value, so *p reads value, which is 8.'],
+    ['Which operator reads through a pointer?',['&','*','->>','%'],1,'The unary * operator dereferences a pointer.'],
+    ['How should an unused pointer be initialized?',['nullptr','true','10','empty'],0,'nullptr clearly marks that the pointer currently has no target.'],
+    ['If p points to 10, what does cout << *p print?',['Address','10','p','nullptr'],1,'*p reads the pointed-to value, so cout prints 10.']
   ],
   21:[
-    ['Which operator gets a variable address?',['*','&','->','%'],1],
-    ['What does a pointer store?',['Memory address','Sentence','Loop count','File'],0],
-    ['What is the safe value for an unused pointer?',['nullptr','"null"','1','true'],0],
-    ['What should be true before using *p?',['It points to a valid object','It is positive','It is a string','It is unassigned'],0],
-    ['Which expression reads the value stored at p?',['&p','*p','p&','nullptr'],1]
+    ['Which operator gets a variable address?',['*','&','->','%'],1,'& returns a variable’s address.'],
+    ['What does a pointer store?',['Memory address','Sentence','Loop count','File'],0,'A pointer stores the memory address of an object.'],
+    ['What is the safe value for an unused pointer?',['nullptr','"null"','1','true'],0,'nullptr represents a pointer that does not point to an object.'],
+    ['What should be true before using *p?',['It points to a valid object','It is positive','It is a string','It is unassigned'],0,'The pointer must refer to a valid object before dereferencing.'],
+    ['Which expression reads the value stored at p?',['&p','*p','p&','nullptr'],1,'*p dereferences p and reads the value at its target.']
   ]
 };
 
 // Paparkan soalan semasa dan jumlah jawapan betul untuk cubaan ini.
 export function quiz(stage) {
+    this.quizAnswered=false;
     const questions = QUIZ[stage] || [];
     if (!questions.length) return;
 
@@ -38,39 +39,35 @@ export function quiz(stage) {
     const title = stage === 17 ? 'Quiz 1 · Pak Yong' : 'Quiz 2 · Tok Wak';
     // Put Tok Wak's quiz on the left so the characters in her garden remain visible.
     const panelX = stage === 21 ? 285 : 995;
+    this.quizPanelX=panelX;
     const questionX = stage === 21 ? 70 : 780;
     this.hud();
-    // Keep a clear route back to the Jembal map if the player entered by mistake.
-    this.button(640, 45, 220, 40, '← Back to Kota Jelasin', () => this.show(16, false));
-    this.rounded(panelX, 370, 510, 570, 0x10283a, 0xb58b4e);
-    this.text(panelX, 120, `${title}  ${attempt.index + 1}/${questions.length}`, 21, '#f2d89f', {
+    this.rounded(panelX, 370, 510, 570, 0xfff4dc, 0x986b3f);
+    // Put the return button in the open space above Tok Wak's left-side quiz card.
+    this.button(stage === 21 ? 1100 : 150, 82, 190, 36, '← Back to Kota Jelasin', () => this.show(16, false));
+    this.text(panelX, 120, `${title}  ${attempt.index + 1}/${questions.length}`, 21, '#43291f', {
         fontStyle: 'bold', align: 'center', wordWrap: { width: 450 }
     }).setOrigin(.5);
-    this.text(questionX, 185, question[0], 20, '#fff5dc', { wordWrap: { width: 430 } });
-    question[1].forEach((choice, index) => this.button(panelX, 300 + index * 76, 445, 58,
-        `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2], question)));
-    this.text(panelX, 595, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 14, '#f2d89f', { align: 'center' }).setOrigin(.5);
+    this.text(questionX, 185, question[0], 20, '#43291f', { wordWrap: { width: 430 } });
+    const choiceButtons=[];
+    question[1].forEach((choice, index) => choiceButtons.push(this.button(panelX, 290 + index * 62, 445, 52,
+        `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2], question, choiceButtons),false,0xf2e3c5)));
+    this.quizScore=this.text(panelX, 620, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 15, '#765334', { align: 'center' }).setOrigin(.5);
     // Both custom house and garden backgrounds already include the player and their host.
 }
 
 // Kira satu markah bagi setiap jawapan betul dan semak keputusan selepas semua soalan.
-export function answer(stage, choice, correct, question) {
+export function answer(stage, choice, correct, question, choiceButtons) {
+    if(this.quizAnswered)return;
+    this.quizAnswered=true;
+    this.quizScore?.setVisible(false);
     const right = Number(choice) === Number(correct);
-    const correctText = question?.[1]?.[correct] ?? '';
-    const reasons = {
-      '&': 'The & operator returns the memory address of a variable.',
-      '*': 'The * operator dereferences a pointer and reads the value it points to.',
-      'Pointer to int': 'int* declares a pointer whose target is an integer.',
-      'nullptr': 'nullptr safely represents a pointer that currently points to no object.',
-      'Memory address': 'A pointer stores the memory address of an object.',
-      'It points to a valid object': 'Dereferencing is safe only while the pointer refers to a valid object.'
-    };
-    const explanation = reasons[correctText] || 'This is the correct C++ pointer rule for the question.';
-    this.ui.add(this.add.rectangle(640,360,1280,720,0x111820,.5).setInteractive());
-    this.rounded(640,360,700,340,0xfff4dc,0x986b3f);
-    this.text(640,260,right?'Correct answer':'Answer and explanation',28,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
-    this.text(640,330,`Correct answer: ${correctText}\n\n${explanation}`,20,'#4b2d22',{align:'center',wordWrap:{width:590},lineSpacing:8}).setOrigin(.5);
-    this.button(640,460,220,50,'Continue',()=>recordQuizAnswer(this,stage,choice,correct));
+    choiceButtons.forEach((button,index)=>{const rect=button.getAt(0);rect.disableInteractive();if(index===correct)rect.setFillStyle(0x6b9b70);else if(index===choice&&!right)rect.setFillStyle(0xc85c50);});
+    const correctText=question[1][correct];
+    const panelX=this.quizPanelX??640;
+    this.text(panelX,530,right?'Correct!':'Not quite',19,right?'#367746':'#9b382f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
+    this.text(panelX,566,`Answer: ${correctText}. ${question[3]}`,14,'#4b2d22',{align:'center',wordWrap:{width:445},lineSpacing:2}).setOrigin(.5);
+    this.button(panelX,628,170,40,'Next →',()=>{this.quizAnswered=false;recordQuizAnswer(this,stage,choice,correct);});
 }
 
 function recordQuizAnswer(scene, stage, choice, correct) {

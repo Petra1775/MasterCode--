@@ -42,35 +42,32 @@ export function finishAchievement() {
     stats.forEach(({ x, label, value, color }) => {
         this.rounded(x, 280, 220, 112, 0xffffff, 0xd8c9aa);
         this.text(x, 250, label, 16, '#5a5144', { fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
-        this.text(x, 294, value, 27, color, { fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
+        this.text(x, 288, value, 27, color, { fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
+        if (label === 'Experience') this.text(x, 320, 'Earned through quizzes and coding challenges.', 13, '#5a5144', { align: 'center', wordWrap: { width: 195 } }).setOrigin(0.5);
     });
 
     this.text(640, 365, 'Milestones earned', 20, '#263d50', {
         fontStyle: 'bold', align: 'center'
     }).setOrigin(0.5);
     const milestones = [
-        { x: 420, label: 'First Steps', earned: this.progress.completed.includes('room') },
-        { x: 640, label: 'Pointer Adept', earned: this.progress.completed.includes('pakYong') },
-        { x: 860, label: 'Rescuer', earned: this.progress.completed.includes('rescue') }
+        { x: 340, label: 'First Steps', earned: this.progress.completed.includes('room'), reason: 'Started the adventure and left home.' },
+        { x: 540, label: 'Pointer Adept', earned: this.progress.completed.includes('pakYong'), reason: 'Answered all ten Pak Yong quiz questions.' },
+        { x: 740, label: 'Explorer', earned: this.progress.completed.includes('bunga'), reason: 'Completed Tok Wak’s garden quiz.' },
+        { x: 940, label: 'Rescuer', earned: this.progress.completed.includes('rescue'), reason: 'Rescued Princess Saadong.' }
     ];
     milestones.forEach(({ x, label, earned }) => {
-        this.rounded(x, 462, 190, 132, 0xffffff, 0xd8c9aa);
-        this.drawBadge(x, 450, label, earned);
-        this.text(x, 520, earned ? 'Earned' : 'Locked', 16, earned ? '#3f7651' : '#77736a', {
+        this.rounded(x, 462, 180, 164, 0xffffff, 0xd8c9aa);
+        this.drawBadge(x, 425, label, earned);
+        this.text(x, 480, earned ? 'Earned' : 'Locked', 15, earned ? '#3f7651' : '#77736a', {
             fontStyle: 'bold', align: 'center'
         }).setOrigin(0.5);
+        this.text(x, 510, reason, 13, '#5a5144', { align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5);
     });
 
     this.homeButton();
     this.button(525, 605, 205, 46, 'Return home', () => this.show(3));
     // Begin another adventure without clearing accumulated coins, XP, items, or badges.
     this.button(755, 605, 205, 46, 'Play again', () => this.startAdventure());
-    if (justEarned.length) {
-        this.time.delayedCall(250, () => {
-            const [name,, reason] = justEarned[0];
-            this.message(`${name} badge earned!`, reason, 31);
-        });
-    }
 }
 
 export function drawBadge(x, y, label, earned) {

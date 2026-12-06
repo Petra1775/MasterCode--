@@ -39,13 +39,15 @@ export function drawNotes(scene, screen) {
 
     // Give the reading area its own card so the lesson is distinct from the topic list.
     scene.rounded(805, 415, 570, 420, 0xfffbf3, 0xd2bd95);
-    scene.text(790, 225, note.title, 27, '#43291f', { fontStyle: 'bold', wordWrap: { width: 520 }, align: 'center' }).setOrigin(0.5);
-    scene.text(545, 275, note.body, 18, '#3d3027', { wordWrap: { width: 500 }, lineSpacing: 8 });
+    scene.text(790, 225, note.title, 25, '#43291f', { fontStyle: 'bold', wordWrap: { width: 520 }, align: 'center' }).setOrigin(0.5);
+    // Keep the explanation in a dedicated band above the code sample.
+    scene.text(545, 270, note.body, 15, '#3d3027', { wordWrap: { width: 500 }, lineSpacing: 2 });
 
-    const codePanel = scene.add.rectangle(805, 490, 530, 220, 0x182b3b).setStrokeStyle(3, 0xb58b4e);
+    const codePanel = scene.add.rectangle(805, 485, 530, 145, 0x182b3b).setStrokeStyle(3, 0xb58b4e);
     scene.ui.add(codePanel);
-    scene.text(565, 390, note.code, 16, '#f3f1e9', { fontFamily: 'Consolas, monospace', lineSpacing: 4, wordWrap: { width: 475, useAdvancedWrap: true } });
+    const codeSize = note.code.split('\n').length > 6 ? 13 : 15;
+    scene.text(555, 420, note.code, codeSize, '#f3f1e9', { fontFamily: 'Consolas, monospace', lineSpacing: 2, wordWrap: { width: 490, useAdvancedWrap: true } });
 
-    scene.button(735, 615, 125, 42, 'Previous', () => scene.show(Math.max(7, screen - 1)), index === 0);
-    scene.button(875, 615, 125, 42, 'Next', () => scene.show(Math.min(11, screen + 1)), index === NOTE_PAGES.length - 1);
+    scene.button(735, 610, 125, 42, 'Previous', () => scene.show(Math.max(7, screen - 1)), index === 0);
+    scene.button(875, 610, 125, 42, 'Next', () => scene.show(Math.min(11, screen + 1)), index === NOTE_PAGES.length - 1);
 }
