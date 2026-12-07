@@ -2,6 +2,8 @@
 
 CodeMaster++ is a browser-based Phaser adventure for learning C++ pointers. Explore Kota Jelasin and Ayutthaya, complete quizzes, collect story items, and rescue Princess Saadong.
 
+The responsive landing page loads before Phaser. Select **Mula Bermain** to start; returning visitors see **Sambung Bermain**. The game is designed for landscape play on phones and tablets and offers a fullscreen control where the browser supports it.
+
 ## Run locally
 
 Serve this project folder with a local web server; browser modules do not work reliably when `index.html` is opened directly from disk.
@@ -21,7 +23,8 @@ This is a static HTML/JavaScript project, not a Next.js app.
 ## Controls
 
 - **Arrow keys:** move around the map.
-- **Touchscreen:** press and hold a direction on the on-screen D-pad to move.
+- **WASD:** move around the map.
+- **Touchscreen:** press and hold a direction on the on-screen D-pad; use **E / Interact** near a destination.
 - **E:** enter a location or interact when the prompt appears.
 - **Enter** or click **Continue:** advance dialogue.
 - **C:** open the Raja Abdullah mission checklist.

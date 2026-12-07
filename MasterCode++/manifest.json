@@ -1,0 +1,12 @@
+{
+  "name": "CodeMaster++",
+  "short_name": "CodeMaster++",
+  "description": "Learn C++ pointers through an adventure.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "theme_color": "#2a1d14",
+  "background_color": "#2a1d14",
+  "icons": [{ "src": "thumbnail.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

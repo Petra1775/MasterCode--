@@ -1,3 +1,4 @@
+import { duck, playSfx, unduck } from '../audio.js';
 // Quiz 1 ialah ujian Pak Yong (10 soalan); Quiz 2 ialah ujian Tok Wak (5 soalan).
 // Kedua-dua ujian berkongsi jumlah nyawa yang sama dalam progress pemain.
 export const QUIZ = {
@@ -62,6 +63,7 @@ export function answer(stage, choice, correct, question, choiceButtons) {
     this.quizAnswered=true;
     this.quizScore?.setVisible(false);
     const right = Number(choice) === Number(correct);
+    playSfx(this,right?'sfx_correct':'sfx_wrong');
     choiceButtons.forEach((button,index)=>{const rect=button.getAt(0);rect.disableInteractive();if(index===correct)rect.setFillStyle(0x6b9b70);else if(index===choice&&!right)rect.setFillStyle(0xc85c50);});
     const correctText=question[1][correct];
     const panelX=this.quizPanelX??640;
@@ -104,7 +106,7 @@ function recordQuizAnswer(scene, stage, choice, correct) {
             scene.progress.coins += 100;
             scene.progress.xp += 100;
             scene.complete('pakYong');
-            if (!scene.progress.badges.includes('Pointer Adept')) scene.progress.badges.push('Pointer Adept');
+            if (!scene.progress.badges.includes('Pointer Adept')) { scene.progress.badges.push('Pointer Adept'); playSfx(scene,'sfx_coin'); }
         }
         scene.progress.q17 = total;
         scene.save();
@@ -130,6 +132,9 @@ function recordQuizAnswer(scene, stage, choice, correct) {
 
 // Paparkan ganjaran kuiz dengan butang untuk menyambung ke peta Jembal.
 export function showQuizRewardPopup(scene, title, reward, nextScreen, itemTexture = null) {
+    playSfx(scene,'sfx_coin');
+    const tokWakReward=scene.screen===21&&itemTexture==='bunga_melur';
+    if(tokWakReward)duck(scene,.4);
     scene.ui.add(scene.add.rectangle(640, 360, 1280, 720, 0x111820, 0.5).setInteractive());
     scene.rounded(640, 360, 700, 360, 0xfff4dc, 0x986b3f);
     scene.text(640, 255, title, 30, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
@@ -139,7 +144,7 @@ export function showQuizRewardPopup(scene, title, reward, nextScreen, itemTextur
     } else {
         scene.text(640, 340, reward, 21, '#4b2d22', { align: 'center', wordWrap: { width: 590 } }).setOrigin(.5);
     }
-    scene.button(640, 455, 220, 50, 'Continue', () => scene.show(nextScreen, false));
+    scene.button(640, 455, 220, 50, 'Continue', () => { scene.show(nextScreen, false); if(tokWakReward)unduck(scene); });
 }
 
 // Paparkan satu popup; nyawa berkurang hanya apabila pemain memilih Try Again.

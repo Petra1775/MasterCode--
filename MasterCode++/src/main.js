@@ -8,7 +8,7 @@ const config = {
     width: 1280,
     height: 720,
     backgroundColor: '#18212f',
-    // Keep painted backgrounds smooth; character sprites are intentionally rendered at native-like sizes.
+    // Smooth painted backgrounds when the canvas is downscaled to fit phones and tablets.
     pixelArt: false,
     dom: { createContainer: true },
     scene: [Start, Game],

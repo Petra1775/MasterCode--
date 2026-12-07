@@ -1,3 +1,4 @@
+import { playSfx } from '../audio.js';
 // Paparkan ringkasan tamat misi dalam susun atur yang jelas dan konsisten.
 export function finishAchievement() {
     const badgeDetails = [
@@ -9,6 +10,8 @@ export function finishAchievement() {
     const justEarned = badgeDetails.filter(([name, earned]) => earned && !(this.progress.badges || []).includes(name));
     this.progress.badges ||= [];
     justEarned.forEach(([name]) => this.progress.badges.push(name));
+    // Celebrate the ending and any newly granted milestone with a small coin sound.
+    playSfx(this,'sfx_coin');
     this.progress.completedAt = this.progress.completedAt || new Date().toISOString();
     this.progress.gameComplete = true;
     this.save();

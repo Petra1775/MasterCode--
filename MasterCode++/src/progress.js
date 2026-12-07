@@ -89,6 +89,14 @@ export async function signUp(email, password, fullName) {
     return data.user;
 }
 
+export async function resetPassword(email) {
+    const client = await getSupabase();
+    if (!client) return false;
+    const { error } = await client.auth.resetPasswordForEmail(email);
+    if (error) throw error;
+    return true;
+}
+
 export async function signOut() {
     const client = await getSupabase();
     if (!client) return;

@@ -1,3 +1,4 @@
+import { playSfx } from '../audio.js';
 export function startCodingChallenge() {
     if (this.progress.completed.includes(3)) return this.message('The Serunai has sounded', 'The Susuk Sanggul is in your inventory. Go to Puteri Saadong.');
     this.busy = true;
@@ -37,11 +38,44 @@ export async function checkGameCode(source) {
 }
 
 // Tiga tugasan diberi 30 saat setiap satu; keputusan hanya dipaparkan selepas tugasan ketiga.
+function starterFor(taskIndex) {
+  const programs = [
+`#include <iostream>
+using namespace std;
+
+int main() {
+    int a = 10;
+    // TODO: Write the pointer declaration here.
+    cout << *p;
+    return 0;
+}`,
+`#include <iostream>
+using namespace std;
+
+int main() {
+    int a = 10;
+    int* p = &a;
+    // TODO: Write the output statement here.
+    return 0;
+}`,
+`#include <iostream>
+using namespace std;
+
+int main() {
+    int a = 10;
+    // TODO: Write a pointer declaration here.
+    // TODO: Write an output statement here.
+    return 0;
+}`
+  ];
+  return programs[taskIndex] || programs[0];
+}
+
 export function challenge() {
   const tasks = [
-    { title: '1 of 3 · Add the pointer line', instruction: 'Starter code already declares int a = 10;. On the next line, add exactly: int* p = &a;  (p is the pointer; a is the integer.)', check: code => {const p=readPointerCode(code);return !!(p.number==='a'&&p.pointer==='p'&&p.target==='a');}},
-    { title: '2 of 3 · Add the output line', instruction: 'The starter code already declares a and makes p point to a. Add this line to print the value: cout << *p;', check: code => {const p=readPointerCode(code);return !!(p.number==='a'&&p.pointer==='p'&&p.target==='a'&&p.output==='p');}},
-    { title: '3 of 3 · Finish the program', instruction: 'Two lines are missing. Add int* p = &a; after int a = 10;, then add cout << *p; before return 0;. Use a for the integer and p for the pointer.', check: code => {const p=readPointerCode(code);return !!(/#\s*include\s*<iostream>/.test(code)&&/\bint\s+main\s*\(/.test(code)&&p.number==='a'&&p.pointer==='p'&&p.target==='a'&&p.output==='p'&&/\breturn\s+0\s*;/.test(code));}}
+    { title: '1 of 3 · Make a pointer', instruction: 'At the marked line, declare an integer pointer named p that points to a. The next line already uses p.', check: code => {const p=readPointerCode(code);return !!(p.number==='a'&&p.pointer==='p'&&p.target==='a');}, answer: 'int* p = &a;', why: 'The & operator gets a’s memory address. Assigning that address to int* p makes p point to the integer a.' },
+    { title: '2 of 3 · Print the pointed-to value', instruction: 'At the marked line, use cout to display the value stored at the address held by p. The pointer is already set up.', check: code => {const p=readPointerCode(code);return !!(p.number==='a'&&p.pointer==='p'&&p.target==='a'&&p.output==='p');}, answer: 'cout << *p;', why: 'The * operator dereferences p, so cout prints the integer value at the address p stores, rather than printing the address itself.' },
+    { title: '3 of 3 · Complete the pointer program', instruction: 'Fill both marked lines: make p point to integer a, then print the value that p points to.', check: code => {const p=readPointerCode(code);return !!(/#\s*include\s*<iostream>/.test(code)&&/\bint\s+main\s*\(/.test(code)&&p.number==='a'&&p.pointer==='p'&&p.target==='a'&&p.output==='p'&&/\breturn\s+0\s*;/.test(code));}, answer: 'int* p = &a;\ncout << *p;', why: 'The first line stores a’s address in p. The second dereferences p, so cout displays the value held by a.' }
   ];
 
   // Simpan skor dan nombor soalan supaya kemajuan kekal semasa scene dibina semula.
@@ -52,6 +86,7 @@ export function challenge() {
   let secondsLeft = 120;
   let taskSettled = false;
   let wrongTries = 0;
+  let correctPending = false;
 
   this.hud();
   this.rounded(640, 370, 900, 585, 0xfff4dc, 0x986b3f);
@@ -60,17 +95,14 @@ export function challenge() {
 
   const form = document.createElement('div');
   form.style.cssText = 'box-sizing:border-box;width:min(790px,calc(100vw - 40px));padding:10px;background:transparent;color:#43291f;font:16px Arial,sans-serif';
-  const starterCode=[
-    '#include <iostream>\nusing namespace std;\n\nint main() {\n    int a = 10;\n    // TODO: Add the pointer line here: int* p = &a;\n    cout << *p;\n    return 0;\n}',
-    '#include <iostream>\nusing namespace std;\n\nint main() {\n    int a = 10;\n    int* p = &a;\n    // TODO: Add the output line here: cout << *p;\n    return 0;\n}',
-    '#include <iostream>\nusing namespace std;\n\nint main() {\n    int a = 10;\n    // TODO: Add pointer line: int* p = &a;\n    // TODO: Add output line: cout << *p;\n    return 0;\n}'
-  ][taskIndex];
-  form.innerHTML = '<div style="display:flex;gap:14px;align-items:stretch"><div data-lines style="box-sizing:border-box;width:38px;height:228px;padding:12px 6px;background:#eee1c9;color:#89755e;text-align:right;font:15px/22px Consolas,monospace;white-space:pre">1\n2\n3\n4\n5\n6\n7\n8\n9\n10</div><textarea data-code spellcheck="false" style="box-sizing:border-box;flex:1;height:228px;padding:12px;background:#fffdf8;color:#29231e;border:2px solid #b58b4e;border-radius:10px;font:15px/22px Consolas,monospace;resize:vertical"></textarea></div><div data-checklist style="display:flex;gap:18px;flex-wrap:wrap;margin:12px 0;color:#765334"><span data-number>○ Check int a = 10;</span><span data-pointer>○ Check int* p = &a;</span><span data-output>○ Check cout << *p;</span></div><div data-status role="status" style="min-height:28px;margin:8px 0;color:#43291f;font-weight:bold;line-height:1.4"></div><div style="display:flex;align-items:center;gap:12px;margin-top:8px"><span style="flex:1"></span><button data-check style="padding:11px 24px;background:#80543d;color:#fff8e9;border:2px solid #583624;border-radius:10px;font:bold 16px Arial,sans-serif;cursor:pointer;box-shadow:0 3px 0 #583624">Check Code</button></div>';
+  const starterCode=starterFor(taskIndex);
+  form.innerHTML = '<div style="display:flex;gap:14px;align-items:stretch"><div data-lines style="box-sizing:border-box;width:38px;height:228px;padding:12px 6px;background:#eee1c9;color:#89755e;text-align:right;font:15px/22px Consolas,monospace;white-space:pre">1\n2\n3\n4\n5\n6\n7\n8\n9\n10</div><textarea data-code spellcheck="false" style="box-sizing:border-box;flex:1;height:228px;padding:12px;background:#fffdf8;color:#29231e;border:2px solid #b58b4e;border-radius:10px;font:15px/22px Consolas,monospace;resize:vertical"></textarea></div><div data-checklist style="display:flex;gap:18px;flex-wrap:wrap;margin:12px 0;color:#765334"><span data-number>○ Check int a = 10;</span><span data-pointer>○ Check int* p = &a;</span><span data-output>○ Check cout << *p;</span></div><div data-status role="status" aria-live="polite" style="min-height:28px;margin:8px 0;padding:0 10px;color:#43291f;font-weight:bold;line-height:1.45;white-space:pre-wrap"></div><div style="display:flex;align-items:center;gap:12px;margin-top:8px"><span style="flex:1"></span><button data-check style="padding:11px 24px;background:#80543d;color:#fff8e9;border:2px solid #583624;border-radius:10px;font:bold 16px Arial,sans-serif;cursor:pointer;box-shadow:0 3px 0 #583624">Check Code</button></div>';
   form.querySelector('[data-code]').value=starterCode;
   const status = form.querySelector('[data-status]');
   const checkButton = form.querySelector('[data-check]');
   const clockText = this.text(640, 590, 'Optional XP bonus window: 2:00', 16, '#765334', { align: 'center' }).setOrigin(.5);
-  this.domForm = this.add.dom(640, 415, form).setDepth(10);
+  const formScale=this.scale.displaySize.width/1280;
+  this.domForm = this.add.dom(640, 415, form).setDepth(10).setScale(formScale<.7?1/formScale:1);
 
   // Hentikan pemasa dahulu supaya tamat masa dan klik jawapan tidak direkod dua kali.
   const finishTask = passed => {
@@ -79,6 +111,7 @@ export function challenge() {
     this.challengeTimer?.remove();
     this.challengeTimer = null;
     if (passed) {
+      playSfx(this,'sfx_correct');
       run.score += 1;
       if(secondsLeft>0)run.bonusTasks=(run.bonusTasks||0)+1;
       // Setiap tugasan coding yang betul memainkan fail serunai.
@@ -96,18 +129,31 @@ export function challenge() {
   };
 
   checkButton.onclick = () => {
+    if (correctPending || taskSettled) return;
     const code = form.querySelector('[data-code]').value;
-    if (task.check(code)) return finishTask(true);
+    if (task.check(code)) {
+      correctPending = true;
+      checkButton.disabled = true;
+      status.style.color = '#276b3b';
+      status.textContent = `Correct!\nWhy: ${task.why}`;
+      const next = document.createElement('button');
+      next.dataset.continue = 'true'; next.textContent = 'Continue';
+      next.style.cssText = 'padding:10px 22px;margin:8px;background:#80543d;color:#fff8e9;border:2px solid #583624;border-radius:8px;font:bold 16px Nunito,Arial,sans-serif;cursor:pointer';
+      next.onclick = () => finishTask(true);
+      form.append(next);
+      next.focus();
+      return;
+    }
     wrongTries += 1;
-    status.textContent = wrongTries >= 3
-      ? `Add the missing line${taskIndex===2?'s':''}: ${taskIndex===1?'cout << *p;':taskIndex===0?'int* p = &a;':'int* p = &a; and cout << *p;'} Retry this task or continue.`
-      : `Not quite. Check &, *, and cout. ${3 - wrongTries} tries until the answer is shown.`;
+    playSfx(this,'sfx_wrong');
+    status.style.color = '#a22f28';
+    status.textContent = `Not quite. Compare your code with the correct line${taskIndex===2?'s':''}:\n${task.answer}${wrongTries >= 3 ? '\nYou can retry this task or continue.' : '\nEdit your code and check again.'}`;
     if (wrongTries >= 3 && !form.querySelector('[data-retry]')) {
       const retry = document.createElement('button');
-      retry.dataset.retry = 'true'; retry.textContent = 'Retry this task'; retry.style.cssText = 'padding:10px 20px;margin:8px';
-      retry.onclick = () => { wrongTries = 0; status.textContent = ''; form.querySelector('[data-code]').value = ''; };
+      retry.dataset.retry = 'true'; retry.textContent = 'Retry this task'; retry.style.cssText = 'padding:10px 20px;margin:8px;background:#80543d;color:#fff8e9;border:2px solid #583624;border-radius:8px;font:bold 16px Nunito,Arial,sans-serif;cursor:pointer';
+      retry.onclick = () => { wrongTries = 0; status.textContent = ''; status.style.color = '#43291f'; form.querySelector('[data-code]').value = starterFor(taskIndex); form.querySelector('[data-code]').focus(); form.querySelector('[data-retry]')?.remove(); form.querySelector('[data-skip]')?.remove(); };
       const next = document.createElement('button');
-      next.textContent = 'Continue'; next.style.cssText = 'padding:10px 20px;margin:8px';
+      next.dataset.skip = 'true'; next.textContent = 'Continue'; next.style.cssText = 'padding:10px 20px;margin:8px;background:#e7d2a6;color:#38271d;border:1px solid #9b7547;border-radius:8px;font:bold 16px Nunito,Arial,sans-serif;cursor:pointer';
       next.onclick = () => finishTask(false);
       form.append(retry, next);
     }
@@ -151,6 +197,7 @@ function showCodingResult(scene, score) {
   scene.text(640, 315, `Your combined score: ${score}/3`, 21, '#4b2d22', { align: 'center' }).setOrigin(.5);
 
   if (passed) {
+    playSfx(scene,'sfx_coin');
     // Ganjaran diberi sekali sahaja selepas markah gabungan mencapai dua.
     if (!scene.progress.completed.includes('serunai')) {
       scene.progress.xp += 30;

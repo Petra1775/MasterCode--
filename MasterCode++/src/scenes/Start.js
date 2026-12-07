@@ -1,10 +1,11 @@
 import { drawNotes } from './Note.js';
-import { currentUser, loadProgress, saveProgress, signIn, signUp, signOut, updateAccount } from '../progress.js';
+import { currentUser, loadProgress, saveProgress, signIn, signUp, signOut, updateAccount, resetPassword } from '../progress.js';
 import { drawGuide, drawProfile, drawProgress } from './Profile.js';
 import { QUIZ, quiz, answer, showQuizRetryPopup } from './quiz2.js';
 import { finishAchievement, drawBadge } from './achievement.js';
 import { challenge } from './coding_challenge.js';
 import { continueGame as resumeSavedGame, hasSavedGame, rememberScreen } from './continue.js';
+import { AUDIO_FILES, audioForScreen, duck, loadAudio, playSfx, unduck } from '../audio.js';
 
 const NAMES = ['Create account','Login','Home','Progress','Guide','Profile','Pointer notes: basics','Pointer notes: memory','Pointer notes: operators','Pointer notes: example','Pointer notes: mistakes','Your room','Village request','Jelasin Palace','Main mission','Kota Jelasin','Pak Yong quiz','Game over','Village shop','Inside shop','Tok Wak quiz','Harbor','Island route','Harbor Ayutthaya','Capital','King Narai','Pointer challenge','King Narai faints','Cucuk Sanggul','Princess Saadong','Congratulations'];
 const NEXT = {3:12,12:13,13:14,14:15,15:16,16:17,17:19,19:20,20:21,21:22,22:23,23:24,24:25,25:26,26:27,27:28,28:29,29:30,30:31,31:3};
@@ -17,10 +18,11 @@ function defaults(){return {username:'Adventurer',email:'',coins:0,xp:0,hearts:3
 export class Start extends Phaser.Scene {
   constructor(){super('Start');this.screen=1;this.progress=defaults();this.history=[];this.domForm=null;this.sceneBackground=null;this.challengeIndex=0;}
   preload(){
+    loadAudio(this);
     // Keep users informed while large backgrounds are being downloaded.
     const loading=this.add.container(0,0).setDepth(10000);
     loading.add(this.add.rectangle(640,360,1280,720,0x18212f));
-    loading.add(this.add.text(640,300,'Loading CodeMaster++…',{fontFamily:TITLE_FONT,fontSize:'30px',color:'#fff1d2'}).setOrigin(.5));
+    loading.add(this.add.text(640,300,'Memuatkan…',{fontFamily:TITLE_FONT,fontSize:'30px',color:'#fff1d2'}).setOrigin(.5));
     loading.add(this.add.rectangle(640,370,420,22,0xf2e3c5).setStrokeStyle(2,0xc9a95f));
     const fill=this.add.rectangle(432,370,0,14,0xc99a45).setOrigin(0,.5);
     loading.add(fill);
@@ -43,8 +45,7 @@ export class Start extends Phaser.Scene {
       ['boat_ticket','assets/boatticket.jpg'],['badge_firststep','assets/firststep.png'],['badge_pointeradept','assets/pointeradept.png'],['badge_explorer','assets/explorer.png'],['badge_rescuer','assets/rescuer.png']
     ];
     assets.forEach(([key,path])=>this.load.image(key,path));
-    // Load audio as audio, and the four King Narai poses as separate sprite frames.
-    this.load.audio('serunai_song','assets/serunai.mp3.mp3');
+    // King Narai poses are loaded as separate sprite frames.
   }
   async create(){
     // Draw the login screen immediately; network checks happen only after the user submits the form.
@@ -52,10 +53,15 @@ export class Start extends Phaser.Scene {
     this.authenticatedUser=null;
     this.progress=defaults();
     if(!this.progress.startedAt)this.progress.startedAt=new Date().toISOString();
-    this.muted=!!this.progress.muted;this.sound.mute=this.muted;
+    const storedMute=localStorage.getItem('codemasterMuted');
+    this.muted=storedMute===null?!!this.progress.muted:storedMute==='true';this.sound.mute=this.muted;
     this.bg=this.add.rectangle(640,360,1280,720,0x27443e).setDepth(-5);
     this.ui=this.add.container(0,0);
-    this.keys=this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,E,SPACE,HOME,P,C');
+    // Temporary coordinate helper for scene layout work; only enabled with ?debug=1.
+    if(new URLSearchParams(window.location.search).get('debug')==='1'){
+      this.input.on('pointerdown',p=>console.log(Math.round(p.x),Math.round(p.y)));
+    }
+    this.keys=this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,E,SPACE,HOME,P,C');
     this.cursors=this.input.keyboard.createCursorKeys();
     // Bind E directly so map interactions do not depend on polling timing.
     this.input.keyboard.off('keydown-E',this.handleInteractKey,this);
@@ -67,7 +73,8 @@ export class Start extends Phaser.Scene {
     this.input.keyboard.on('keydown-C',()=>{if(!this.isTextEntryFocused())this.openMission();});
     this.input.keyboard.on('keydown-ENTER',()=>{if(this.dialogOpen)this.advanceDialogue();});
     this.save();
-    this.show(1,false);
+    if (document.fonts?.load) { await Promise.allSettled([document.fonts.load('700 24px Nunito'), document.fonts.load('700 30px Cinzel')]); }
+    this.show(localStorage.getItem('codemasterAuthReturning')==='yes'||localStorage.getItem('codemasterPlayed')==='yes'?2:1,false);
   }
   update(_t,delta){
     if(!this.move||!this.actor||this.dialogOpen)return;
@@ -76,7 +83,11 @@ export class Start extends Phaser.Scene {
     if(this.cursors.right.isDown)dx+=v;
     if(this.cursors.up.isDown)dy-=v;
     if(this.cursors.down.isDown)dy+=v;
-    if(this.touchDirection){dx+=this.touchDirection.x*v;dy+=this.touchDirection.y*v;}
+    if(this.keys.A.isDown)dx-=v;
+    if(this.keys.D.isDown)dx+=v;
+    if(this.keys.W.isDown)dy-=v;
+    if(this.keys.S.isDown)dy+=v;
+    if(this.touchDirections){for(const direction of Object.values(this.touchDirections)){dx+=direction.x*v;dy+=direction.y*v;}}
     this.actor.x=Phaser.Math.Clamp(this.actor.x+dx,50,1230);
     this.actor.y=Phaser.Math.Clamp(this.actor.y+dy,125,625);
     this.resumeSaveElapsed=(this.resumeSaveElapsed||0)+delta;
@@ -90,7 +101,8 @@ export class Start extends Phaser.Scene {
     // Letakkan lencana E seragam berhampiran pintu atau lokasi aktif.
     this.eButton.setPosition(this.move.x,Phaser.Math.Clamp(this.move.y-48,48,670));
     this.eButton.setVisible(close);
-    this.hint.setText(close?(this.screen===16?'E KEY  →  Press E to enter '+this.move.label:'Press E to '+this.move.label):(this.screen===16?'Move near a place, then press E':'Move with the arrow keys'));
+    this.eInteractButton?.setVisible(!!this.sys.game.device.input.touch&&close);
+    this.hint.setText(close?(this.screen===16?'E KEY  →  Press E to enter '+this.move.label:'Press E to '+this.move.label):(this.screen===16?'Move near a place, then press E':(this.move.far||'Move with the arrow keys')));
     if(close&&Phaser.Input.Keyboard.JustDown(this.keys.SPACE))this.interact();
   }
   save(syncCloud=true){if(!this.authenticatedUser)return;saveProgress(this.progress,{syncCloud}).catch(error=>console.warn('Progress sync failed.',error));}
@@ -162,6 +174,7 @@ export class Start extends Phaser.Scene {
     else if(s===30)this.princess();
     else if(s===31)this.finish();
     if(this.resumeCheckpoint){const position=this.progress.resumePosition;if(position&&this.actor&&this.move)this.actor.setPosition(Phaser.Math.Clamp(position.x,50,1230),Phaser.Math.Clamp(position.y,125,625));this.resumeCheckpoint=false;}
+    audioForScreen(this,this.screen);
   }
   drawScreenBackground(screen){
     const backgrounds={1:'signin_background',2:'signin_background',3:'home_ui',4:'home_ui',5:'home_ui',6:'home_ui',7:'home_ui',8:'home_ui',9:'home_ui',10:'home_ui',11:'home_ui',12:'room',13:'outside_house',14:'istana_jembal_inside',15:'istana_jembal_inside',16:'Jembal',17:'pakyong_house',18:'gameover',19:'shop',20:'inside_shop',21:'tokwak_gardens',22:'harborjembal',23:'Ayutthaya',24:'harborayutthaya',25:'ayutthaya_castle_outside',26:'king_naraithrone',27:'ayutthaya_castle_inside',28:'ayutthaya_castle_inside',29:'narairoom',30:'narairoom',31:'signin_background'};
@@ -169,16 +182,17 @@ export class Start extends Phaser.Scene {
     const source=this.textures.get(key).getSourceImage();const scale=Math.max(1280/source.width,720/source.height);
     this.sceneBackground=this.add.image(640,screen===12?230:360,key).setDisplaySize(source.width*scale,source.height*scale).setDepth(-1);this.ui.add(this.sceneBackground);this.hasSceneBackground=true;
   }
-  text(x,y,str,size=20,color='#38271d',opts={}){const requestedFont=opts.fontFamily||GAME_FONT;const readableSize=requestedFont.toLowerCase().includes('mono')?size:Math.max(size,16);let t=this.add.text(x,y,str,{fontFamily:requestedFont,fontSize:readableSize+'px',color,lineSpacing:6,letterSpacing:.15,...opts});this.ui.add(t);return t;}
+  text(x,y,str,size=20,color='#38271d',opts={}){const requestedFont=opts.fontFamily||GAME_FONT,scale=this.scale.displaySize.width/1280,minSize=scale<.7?Math.min(40,14/Math.max(scale,.35)):16,readableSize=requestedFont.toLowerCase().includes('mono')?size:Math.max(size,minSize);let t=this.add.text(x,y,str,{fontFamily:requestedFont,fontSize:readableSize+'px',resolution:Math.min(window.devicePixelRatio||1,2),color,lineSpacing:6,letterSpacing:.15,...opts});this.ui.add(t);return t;}
   addText(x,y,str,size=20,color='#38271d',opts={}){return this.text(x,y,str,size,color,opts);}
   panel(x,y,w,h,color=0xfff1d2,stroke=0x8d6034){let p=this.add.rectangle(x,y,w,h,color).setStrokeStyle(4,stroke);this.ui.add(p);return p;}
   rounded(x,y,w,h,color=0xfff1d2,stroke=0x8d6034){let g=this.add.graphics();g.fillStyle(color,1).fillRoundedRect(x-w/2,y-h/2,w,h,22);g.lineStyle(4,stroke,1).strokeRoundedRect(x-w/2,y-h/2,w,h,22);this.ui.add(g);return g;}
   button(x,y,w,h,label,fn,selected=false,fill=null){
+    const scale=this.scale.displaySize.width/1280;h=scale<.7?Math.max(h,Math.min(100,44/Math.max(scale,.35))):h;
     let color=fill??(selected?0xb68547:0xecd19c),c=this.add.container(x,y),r=this.add.rectangle(0,0,w,h,color).setStrokeStyle(3,0x65452c).setInteractive({useHandCursor:true});
     const red=(color>>16)&255,green=(color>>8)&255,blue=color&255;
     const labelColor=(.299*red+.587*green+.114*blue)>155?'#38271d':'#fff5dc';
     let t=this.add.text(0,0,label,{fontFamily:GAME_FONT,fontSize:(h<48?17:19)+'px',fontStyle:'bold',letterSpacing:.2,color:labelColor,align:'center',wordWrap:{width:w-20},lineSpacing:2}).setOrigin(.5);
-    r.on('pointerover',()=>r.setFillStyle(fill??0xffe8b5));r.on('pointerout',()=>r.setFillStyle(color));r.on('pointerdown',fn);c.add([r,t]);this.ui.add(c);return c;
+    r.on('pointerover',()=>r.setFillStyle(fill??0xffe8b5));r.on('pointerout',()=>r.setFillStyle(color));r.on('pointerdown',()=>{playSfx(this,'sfx_click');fn();});c.add([r,t]);this.ui.add(c);return c;
   }
   addButton(x,y,w,h,label,fn,selected=false,fill=null){return this.button(x,y,w,h,label,fn,selected,fill);}
   drawPanel(x,y,w,h,color=0xfff1d2,stroke=0x8d6034){return this.panel(x,y,w,h,color,stroke);}
@@ -189,6 +203,7 @@ export class Start extends Phaser.Scene {
     // Keep the capsule close to the readout while leaving a small safe margin around the text.
     this.rounded(131,28,242,44,0x101b24,0xe0c981);
     this.button(875,42,140,42,'C · Mission',()=>this.openMission());this.button(1040,42,130,42,'Progress',()=>this.openProgress());this.button(1190,42,125,42,'⌂ Home',()=>this.show(3));
+    if(this.screen>=12&&this.screen<=30)this.muteButton=this.button(785,42,40,42,this.muted?'🔇':'🔊',()=>this.toggleAudio(),true);
     this.text(24,21,'♥ '+this.progress.hearts+'    XP '+this.progress.xp+'    Coins '+this.progress.coins,18,'#fff4d8',{fontStyle:'bold'});
     if(this.screen>=12&&this.screen<=30){
       const objective=this.objectiveForScreen();
@@ -230,49 +245,127 @@ export class Start extends Phaser.Scene {
     this.text(850,265,'Pointer Notes',26,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
     this.text(850,315,'Review clear examples and key ideas\nbefore beginning your journey.',18,'#4b2d22',{align:'center',wordWrap:{width:330}}).setOrigin(.5);
     this.button(850,430,270,50,'Open Notes',()=>this.show(7));
-    this.button(290,570,170,48,'Progress',()=>this.openProgress());this.button(465,570,170,48,'Sound '+(this.muted?'Off':'On'),()=>this.toggleAudio());
-    this.button(640,570,170,48,'Guide',()=>this.show(5));this.button(815,570,170,48,'Profile',()=>this.show(6));
-    this.button(990,570,170,48,'Sign out',()=>this.logOut());
+    this.button(255,570,130,48,'Progress',()=>this.openProgress());this.button(400,570,130,48,'Sound '+(this.muted?'Off':'On'),()=>this.toggleAudio());
+    this.button(545,570,130,48,'Guide',()=>this.show(5));this.button(690,570,130,48,'Profile',()=>this.show(6));
+    this.button(835,570,130,48,'Credits',()=>this.showAudioCredits());this.button(980,570,130,48,'Sign out',()=>this.logOut());
+  }
+  showAudioCredits(){
+    const titles=AUDIO_FILES.filter(track=>track.title).map(track=>'• '+track.title).join('\n');
+    this.ui.add(this.add.rectangle(640,360,1280,720,0x111820,.55).setInteractive());
+    this.rounded(640,360,820,570,0xfff4dc,0x986b3f);
+    this.text(640,125,'Audio credits',32,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
+    this.text(640,185,titles,18,'#4b2d22',{align:'left',wordWrap:{width:650},lineSpacing:8}).setOrigin(.5,0);
+    this.button(640,610,210,48,'← Back to home',()=>this.show(3,false));
   }
   scenery(){if(this.hasSceneBackground)return;let g=this.add.graphics();g.fillStyle(0x365d4e).fillRect(0,0,1280,720);g.fillStyle(0x73904e).fillCircle(100,600,160).fillCircle(1180,170,185);g.fillStyle(0x274b43).fillRect(0,0,1280,95);this.ui.add(g);}
   modal(title,sub){this.overlay(title,sub);}
   auth(signup){
-    // Keep authentication fields native HTML so keyboard, password managers and autofill work.
-    this.scenery();this.rounded(640,365,560,610,0xfff4dc,0x986b3f);
-    this.homeButton();
-    this.text(640,105,signup?'Create your account':'Welcome back',32,'#233b53',{fontStyle:'bold',align:'center'}).setOrigin(.5);
-    this.text(640,150,signup?'Save your journey and return anytime.':'Log in to continue your saved journey.',18,'#684832',{align:'center'}).setOrigin(.5);
-    let f=document.createElement('div');f.style.cssText='box-sizing:border-box;width:430px;padding:24px 28px;background:rgba(248,231,199,.78);border:1px solid #d3b987;border-radius:18px;box-shadow:0 12px 28px rgba(61,39,25,.14);text-align:center;font:17px Arial,Helvetica,sans-serif;color:#38271d';
-    // Keep keyboard events from reaching Phaser while the user is working in the account form.
-    // Stopping propagation does not block normal typing, editing, or browser shortcuts.
-    f.addEventListener('keydown',event=>event.stopPropagation(),true);
-    f.addEventListener('keyup',event=>event.stopPropagation(),true);
-    const inputStyle='box-sizing:border-box;width:100%;padding:15px 16px;margin:0 0 14px;background:#fffdf8;border:2px solid #c9b48d;border-radius:10px;font:17px Arial,Helvetica,sans-serif;color:#38271d;outline:none;';
-    f.innerHTML='<div style="margin:0 0 18px;color:#765334;font-size:14px;font-weight:bold;letter-spacing:1.4px">'+(signup?'CREATE ACCOUNT':'YOUR ADVENTURE')+'</div><input data-name placeholder="Username" autocomplete="name" aria-label="Username" style="display:'+(signup?'block':'none')+';'+inputStyle+'"><input data-email type="email" placeholder="Email address" autocomplete="email" aria-label="Email address" style="'+inputStyle+'"><input data-password type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" style="'+inputStyle+'"><button data-submit style="box-sizing:border-box;width:100%;padding:15px 22px;background:#704c3c;color:#fff8e9;border:2px solid #4b3024;border-radius:10px;font:bold 18px Arial,Helvetica,sans-serif;cursor:pointer;box-shadow:0 3px 0 #4b3024">'+(signup?'Create account':'Log in')+'</button><button data-switch style="margin:18px 0 10px;border:0;background:transparent;color:#285374;text-decoration:underline;font:bold 16px Arial,Helvetica,sans-serif;cursor:pointer">'+(signup?'Already have an account? Log in':'New here? Create an account')+'</button><div><button data-guest style="padding:11px 20px;background:#e8d4ad;color:#493628;border:1px solid #b99a69;border-radius:9px;font:bold 15px Arial,Helvetica,sans-serif;cursor:pointer">Continue as guest</button></div><div data-status role="status" aria-live="polite" style="min-height:26px;margin-top:14px;color:#842c24;font-size:15px;line-height:1.45;overflow-wrap:anywhere"></div>';
-    // Add a clear focus ring for keyboard navigation and an inviting hover response.
-    const formStyle=document.createElement('style');formStyle.textContent='.auth-field:focus{border-color:#426d82!important;box-shadow:0 0 0 3px rgba(66,109,130,.2);outline:none}.auth-submit:hover{background:#835e47!important;transform:translateY(-1px)}.auth-guest:hover{background:#f1e3c8!important}';f.prepend(formStyle);
-    f.querySelectorAll('input').forEach(input=>input.classList.add('auth-field'));
-    f.querySelector('[data-submit]').classList.add('auth-submit');f.querySelector('[data-guest]').classList.add('auth-guest');
-    const status=f.querySelector('[data-status]'),submit=f.querySelector('[data-submit]');
-    f.querySelector('[data-switch]').onclick=()=>this.show(signup?2:1);
-    f.querySelector('[data-guest]').onclick=()=>{this.authenticatedUser=null;this.progress=defaults();this.show(3);};
-    submit.onclick=async()=>{
-      const email=f.querySelector('[data-email]').value.trim(),pass=f.querySelector('[data-password]').value,name=f.querySelector('[data-name]').value.trim();
-      if(!email||!pass||(signup&&!name)){status.textContent='Enter the required information.';return;}
-      if(signup&&pass.length<8){status.textContent='Use a password with at least 8 characters.';return;}
-      submit.disabled=true;status.textContent='Connecting to your account...';
+    // Native fixed overlay keeps fields legible regardless of Phaser's canvas scaling.
+    this.scenery();
+    const overlay=document.createElement('div');
+    overlay.className='auth-overlay';
+    overlay.setAttribute('role','dialog');
+    overlay.setAttribute('aria-modal','true');
+    overlay.setAttribute('aria-label',signup?'Create your CodeMaster account':'Log in to CodeMaster');
+    overlay.innerHTML=`
+      <section class="auth-panel ${signup?'auth-signup':'auth-login'}">
+        <a class="auth-back" href="#landing">← Back</a>
+        <div class="auth-brand" aria-hidden="true">
+          <span class="auth-brand-mark">◆</span>
+          <h1>CodeMaster++</h1>
+          <p>Ilmu hari ini, pemimpin masa depan.</p>
+          <img src="assets/main_character/mc_head.png" alt="" draggable="false">
+          <span class="auth-brand-caption">Learn C++ through an adventure</span>
+        </div>
+        <div class="auth-content">
+          <div class="auth-ornament" aria-hidden="true">◆</div>
+          <h2>${signup?'Create your account':'Welcome back'}</h2>
+          <p class="auth-subtitle">${signup?'Save your journey and return anytime.':'Log in to continue your saved journey.'}</p>
+          <div class="auth-tabs" role="tablist" aria-label="Account access">
+            <button type="button" role="tab" aria-selected="${!signup}" class="${!signup?'is-active':''}" data-tab="login">Log in</button>
+            <button type="button" role="tab" aria-selected="${signup}" class="${signup?'is-active':''}" data-tab="signup">Create account</button>
+          </div>
+          <form class="auth-form" novalidate>
+            ${signup?`<div class="auth-field-group" data-group="name"><label for="auth-name">Username</label><input id="auth-name" name="username" type="text" autocomplete="username" required minlength="1" aria-describedby="auth-name-error"><span class="auth-error" id="auth-name-error" role="alert"></span></div>`:''}
+            <div class="auth-field-group" data-group="email"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="email" required aria-describedby="auth-email-error"><span class="auth-error" id="auth-email-error" role="alert"></span></div>
+            <div class="auth-field-group" data-group="password"><label for="auth-password">Password</label><div class="auth-password-wrap"><input id="auth-password" name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" required aria-describedby="auth-password-error${signup?' auth-strength-hint':''}"><button class="auth-eye" type="button" aria-label="Show password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-password-error" role="alert"></span>${signup?'<div class="auth-strength" aria-hidden="true"><span></span></div><p class="auth-strength-hint" id="auth-strength-hint">At least 8 characters</p>':''}</div>
+            ${signup?`<div class="auth-field-group" data-group="confirm"><label for="auth-confirm">Confirm password</label><div class="auth-password-wrap"><input id="auth-confirm" name="confirmPassword" type="password" autocomplete="new-password" required aria-describedby="auth-confirm-error"><button class="auth-eye" type="button" aria-label="Show confirm password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-confirm-error" role="alert"></span></div>`:''}
+            ${!signup?'<button class="auth-forgot" type="button">Forgot password?</button>':''}
+            <button class="auth-submit" type="submit"><span class="auth-spinner" aria-hidden="true"></span><span class="auth-submit-label">${signup?'Create account':'Log in'}</span></button>
+            <div class="auth-status" role="status" aria-live="polite"></div>
+          </form>
+          <div class="auth-divider"><span>or</span></div>
+          <button class="auth-guest" type="button">Continue as guest</button>
+          <p class="auth-guest-note">Guest progress is saved only on this device.</p>
+        </div>
+      </section>`;
+    document.body.append(overlay);
+    // Keep keyboard events from activating Phaser shortcuts while typing in the form.
+    overlay.addEventListener('keydown',event=>event.stopPropagation(),true);
+    overlay.addEventListener('keyup',event=>event.stopPropagation(),true);
+    const panel=overlay.querySelector('.auth-panel'),form=overlay.querySelector('form');
+    const email=form.elements.email,password=form.elements.password;
+    const status=overlay.querySelector('.auth-status'),submit=overlay.querySelector('.auth-submit'),submitLabel=overlay.querySelector('.auth-submit-label');
+    const setError=(name,message)=>{const group=overlay.querySelector(`[data-group="${name}"]`);if(!group)return;const field=group.querySelector('input');field.setAttribute('aria-invalid',message?'true':'false');group.querySelector('.auth-error').textContent=message||'';group.classList.toggle('has-error',!!message);};
+    const checkField=(name)=>{
+      const value=form.elements[name]?.value.trim()||'';let message='';
+      if(name==='name'&&!value)message='Enter the required information.';
+      if(name==='email'){if(!value)message='Enter the required information.';else if(email.validity.typeMismatch)message='Enter a valid email address.';}
+      if(name==='password'){if(!password.value)message='Enter the required information.';else if(signup&&password.value.length<8)message='Use a password with at least 8 characters.';}
+      if(name==='confirm'){if(!form.elements.confirmPassword.value)message='Enter the required information.';else if(form.elements.confirmPassword.value!==password.value)message='Passwords do not match.';}
+      setError(name,message);return !message;
+    };
+    const validate=()=>{
+      let valid=true;
+      if(signup)valid=checkField('name')&&valid;
+      valid=checkField('email')&&valid;valid=checkField('password')&&valid;
+      if(signup)valid=checkField('confirm')&&valid;
+      return valid;
+    };
+    overlay.querySelector('[data-tab="login"]').addEventListener('click',()=>{if(signup)this.show(2);});
+    overlay.querySelector('[data-tab="signup"]').addEventListener('click',()=>{if(!signup)this.show(1);});
+    overlay.querySelector('.auth-back').addEventListener('click',event=>{event.preventDefault();window.codeMasterExitToLanding?.();});
+    overlay.querySelector('.auth-guest').addEventListener('click',()=>{this.authenticatedUser=null;this.progress=defaults();this.show(3);});
+    overlay.querySelectorAll('.auth-eye').forEach(button=>button.addEventListener('click',()=>{
+      const input=button.parentElement.querySelector('input'),visible=input.type==='password';input.type=visible?'text':'password';
+      button.setAttribute('aria-pressed',String(visible));button.setAttribute('aria-label',`${visible?'Hide':'Show'} ${input.id==='auth-confirm'?'confirm password':'password'}`);button.textContent=visible?'Hide':'Show';input.focus();
+    }));
+    overlay.querySelectorAll('.auth-field-group input').forEach(input=>input.addEventListener('blur',()=>checkField(input.name==='username'?'name':input.name==='confirmPassword'?'confirm':input.name)));
+    if(signup){
+      password.addEventListener('input',()=>{
+        const value=password.value,score=(value.length>=8?1:0)+(/[A-Za-z]/.test(value)&&/\d/.test(value)?1:0)+(/[^A-Za-z0-9]/.test(value)?1:0);
+        const meter=overlay.querySelector('.auth-strength');meter.dataset.level=value?score<2?'weak':score<3?'okay':'strong':'';
+        if(form.elements.confirmPassword.value)setError('confirm',form.elements.confirmPassword.value===value?'':'Passwords do not match.');
+      });
+    }
+    overlay.querySelector('.auth-forgot')?.addEventListener('click',async()=>{
+      if(!email.value.trim()||email.validity.typeMismatch){setError('email',email.value.trim()?'Enter a valid email address.':'Enter your email address first.');email.focus();return;}
+      setError('email','');status.classList.remove('is-error','is-success');status.textContent='Sending reset link...';
+      try{const sent=await resetPassword(email.value.trim());status.classList.toggle('is-success',sent);status.classList.toggle('is-error',!sent);status.textContent=sent?'If an account exists for that email, a reset link has been sent.':'Password reset is unavailable right now.';}
+      catch(error){status.classList.add('is-error');status.textContent=error.message||'Password reset is unavailable right now.';}
+    });
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();status.classList.remove('is-error','is-success');status.textContent='';
+      if(!validate()){status.classList.add('is-error');status.textContent='Please check the highlighted fields.';overlay.querySelector('[aria-invalid="true"]')?.focus();return;}
+      submit.disabled=true;panel.classList.add('is-loading');submitLabel.textContent='Connecting to your account...';status.textContent='Connecting to your account...';
       try{
-        if(signup)await signUp(email,pass,name);else await signIn(email,pass);
+        const name=signup?form.elements.username.value.trim():'';
+        if(signup)await signUp(email.value.trim(),password.value,name);else await signIn(email.value.trim(),password.value);
         this.authenticatedUser=await currentUser();
-        if(!this.authenticatedUser){status.textContent='Account created. Confirm your email, then log in to save progress.';submit.disabled=false;return;}
-        const cloudProgress=await loadProgress();this.progress={...defaults(),...cloudProgress,username:signup?name:(cloudProgress.username||name||'Adventurer'),email};
-        // The saved account snapshot may contain an older inventory without the starting Serunai.
+        if(!this.authenticatedUser){status.classList.add('is-success');status.textContent='Account created. Confirm your email, then log in to save progress.';return;}
+        localStorage.setItem('codemasterAuthReturning','yes');
+        const cloudProgress=await loadProgress();this.progress={...defaults(),...cloudProgress,username:signup?name:(cloudProgress.username||name||'Adventurer'),email:email.value.trim()};
+        if(localStorage.getItem('codemasterMuted')===null){this.muted=!!this.progress.muted;this.sound.mute=this.muted;}
         if(!Array.isArray(this.progress.inventory))this.progress.inventory=[];
         if(!this.progress.inventory.includes('Serunai'))this.progress.inventory.unshift('Serunai');
         await saveProgress(this.progress);this.show(3);
-      }catch(error){status.textContent=error.message||'Account sign-in failed. You can continue as a guest.';submit.disabled=false;}
-    };
-    this.domForm=this.add.dom(640,390,f).setDepth(10);
+      }catch(error){status.classList.add('is-error');status.textContent=error.message||'Account sign-in failed. You can continue as a guest.';}
+      finally{if(overlay.isConnected){submit.disabled=false;panel.classList.remove('is-loading');submitLabel.textContent=signup?'Create account':'Log in';}}
+    });
+    // Avoid opening the mobile keyboard automatically; desktop keyboard users can start immediately.
+    if(!matchMedia('(pointer: coarse)').matches)requestAnimationFrame(()=>overlay.querySelector('input')?.focus({preventScroll:true}));
+    this.domForm={node:overlay,destroy:()=>overlay.remove()};
+    window.codeMasterShowAuth=()=>{if(!document.querySelector('.auth-overlay'))this.show(2,false);};
   }
   drawProfile(){drawProfile(this);}
   drawProgress(){drawProgress(this);}
@@ -280,7 +373,7 @@ export class Start extends Phaser.Scene {
   showScreen(n){this.show(n);}
   async changeProfileField(field){let v=window.prompt('Enter new '+field,field==='password'?'':this.progress[field]||'');if(v===null||!v.trim())return;try{if(field==='password')await updateAccount({password:v});else if(field==='email'){await updateAccount({email:v.trim()});this.progress.email=v.trim();}else{await updateAccount({data:{full_name:v.trim()}});this.progress.username=v.trim();}this.save();this.show(6,false);this.message('Profile updated',field==='email'?'Check your inbox if Supabase requires email confirmation.':'Your profile change was saved.');}catch(error){if(field==='username'){this.progress.username=v.trim();this.save();this.show(6,false);this.message('Profile updated','Your username is saved with game progress.');return;}this.message('Could not update '+field,error.message||'Try again after signing in.');}}
   async deleteAccount(){if(!window.confirm('Delete saved game progress and sign out?'))return;this.progress=defaults();await saveProgress(this.progress);await signOut().catch(()=>{});this.authenticatedUser=null;this.show(1,false);this.message('Game profile reset','Saved progress was cleared. Supabase login accounts must be removed by the project administrator.');}
-  toggleAudio(){this.muted=!this.muted;this.progress.muted=this.muted;this.sound.mute=this.muted;this.save();this.show(3,false);}
+  toggleAudio(){this.muted=!this.muted;this.progress.muted=this.muted;localStorage.setItem('codemasterMuted',String(this.muted));this.sound.mute=this.muted;this.save();this.muteButton?.getAt(1)?.setText(this.muted?'🔇':'🔊');if(!this.muted)audioForScreen(this,this.screen);if(this.screen===3)this.show(3,false);}
   async logOut(){await signOut().catch(()=>{});this.authenticatedUser=null;this.progress=defaults();this.show(1,false);}
   sceneryForWorld(kind){
     if(this.hasSceneBackground)return;let g=this.add.graphics();if(kind==='room'){g.fillStyle(0x593e30).fillRect(0,0,1280,160);g.fillStyle(0x9f7047).fillRect(0,160,1280,560);for(let y=200;y<720;y+=70)g.lineStyle(2,0x7b5338,.7).lineBetween(0,y,1280,y);g.fillStyle(0xead2a7).fillRect(210,330,230,130);g.fillStyle(0x4a2926).fillRect(1080,310,130,315);}
@@ -289,10 +382,31 @@ export class Start extends Phaser.Scene {
     else{g.fillStyle(0x78a85b).fillRect(0,0,1280,720);g.fillStyle(0xd0b77d).fillRoundedRect(0,500,1280,115,45);for(let i=0;i<8;i++){let x=70+i*165;g.fillStyle(0x2e6740).fillCircle(x,170+(i%2)*60,55);g.fillStyle(0x715037).fillRect(x-8,215+(i%2)*60,16,85);}}
     this.ui.add(g);
   }
-  beginMove(sx,sy,tx,ty,label,next){this.actor=this.avatar(sx,sy,1.1);this.move={x:tx,y:ty,label,next};this.hint=this.text(640,655,'Move with arrow keys or the touch pad',19,'#fff8e9',{fontStyle:'bold',backgroundColor:'#1d2935',padding:{x:14,y:8}}).setOrigin(.5);this.eButton=this.button(tx,Phaser.Math.Clamp(ty-48,48,670),48,40,'E',()=>this.interact(),true);this.eButton.setVisible(false);this.createTouchPad();}
+  beginMove(sx,sy,tx,ty,label,next){this.actor=this.avatar(sx,sy,1.1);this.move={x:tx,y:ty,label,next};this.hint=this.text(640,655,'Move with arrow keys or WASD',19,'#fff8e9',{fontStyle:'bold',backgroundColor:'#1d2935',padding:{x:14,y:8}}).setOrigin(.5);this.eButton=this.button(tx,Phaser.Math.Clamp(ty-48,48,670),48,40,'E',()=>this.handleInteractKey(),true);this.eButton.setVisible(false);this.createTouchPad();}
+  doorMarker(x,y,label){
+    // Soft light sits behind the doorway and remains part of this screen's UI container.
+    const glow=this.add.ellipse(x,y-52,150,180,0xffd36b,.28).setBlendMode(Phaser.BlendModes.ADD);
+    this.ui.add(glow);
+    this.tweens.add({targets:glow,alpha:{from:.15,to:.5},scale:{from:.95,to:1.12},duration:900,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
+    const frame=this.add.graphics();
+    frame.fillStyle(0x382319,1).fillRoundedRect(x-40,y-108,80,108,{tl:34,tr:34,bl:0,br:0});
+    frame.lineStyle(4,0xe0a82e,1).strokeRoundedRect(x-40,y-108,80,108,{tl:34,tr:34,bl:0,br:0});
+    frame.fillStyle(0x805034,1).fillRoundedRect(x-32,y-100,64,100,{tl:28,tr:28,bl:0,br:0});
+    frame.lineStyle(2,0xd8b06a,.95).lineBetween(x,y-96,x,y-4);
+    frame.fillStyle(0xe0a82e,1).fillCircle(x-8,y-50,3).fillCircle(x+8,y-50,3);
+    this.ui.add(frame);
+    const arrow=this.add.text(x,y-129,'▼',{fontFamily:GAME_FONT,fontSize:'22px',fontStyle:'bold',color:'#e0a82e',stroke:'#2a1d14',strokeThickness:4}).setOrigin(.5);
+    this.ui.add(arrow);
+    this.tweens.add({targets:arrow,y:y-118,duration:500,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
+    this.text(x,y+22,label,15,'#fff4d8',{fontStyle:'bold',align:'center',backgroundColor:'#302019',padding:{x:9,y:5}}).setOrigin(.5);
+  }
   createTouchPad(){
-    this.touchDirection=null;
+    this.touchDirections={};
+    const touchDevice=!!this.sys.game.device.input.touch;
+    this.eInteractButton=this.button(1150,590,110,58,'E / Interact',()=>this.handleInteractKey(),true);
+    this.eInteractButton.setVisible(false);
     const pad=this.add.container(110,575).setDepth(30);this.ui.add(pad);
+    pad.setVisible(touchDevice);
     const directions=[
       {name:'↑',x:0,y:-50,dx:0,dy:-1},{name:'↓',x:0,y:50,dx:0,dy:1},
       {name:'←',x:-50,y:0,dx:-1,dy:0},{name:'→',x:50,y:0,dx:1,dy:0}
@@ -300,9 +414,9 @@ export class Start extends Phaser.Scene {
     directions.forEach(({name,x,y,dx,dy})=>{
       const circle=this.add.circle(x,y,24,0x142433,.78).setStrokeStyle(3,0xe0c981,.95).setInteractive({useHandCursor:true});
       const label=this.add.text(x,y,name,{fontFamily:GAME_FONT,fontSize:'27px',fontStyle:'bold',color:'#fff3d3'}).setOrigin(.5);
-      circle.on('pointerdown',pointer=>{pointer.event?.stopPropagation?.();this.touchDirection={x:dx,y:dy};circle.setFillStyle(0x8c6535,.95);});
-      circle.on('pointerup',()=>{this.touchDirection=null;circle.setFillStyle(0x142433,.78);});
-      circle.on('pointerout',()=>{this.touchDirection=null;circle.setFillStyle(0x142433,.78);});
+      circle.on('pointerdown',pointer=>{pointer.event?.stopPropagation?.();this.touchDirections[pointer.id]={x:dx,y:dy};circle.setFillStyle(0x8c6535,.95);});
+      const release=pointer=>{if(pointer)delete this.touchDirections[pointer.id];else this.touchDirections={};circle.setFillStyle(0x142433,.78);};
+      circle.on('pointerup',release);circle.on('pointerout',release);
       pad.add([circle,label]);
     });
   }
@@ -314,7 +428,7 @@ export class Start extends Phaser.Scene {
     if(!this.progress.completed.includes(k))this.progress.completed.push(k);
     this.progress.lifetimeCompleted||=[];if(!this.progress.lifetimeCompleted.includes(k))this.progress.lifetimeCompleted.push(k);
     const badge={room:['First Steps','Start the story and leave home.'],pakYong:['Pointer Adept','Answer Pak Yong’s pointer quiz correctly.'],bunga:['Explorer','Explore Tok Wak’s garden and pass her quiz.'],rescue:['Rescuer','Rescue Princess Saadong.']}[k];
-    if(badge){this.progress.badges||=[];if(!this.progress.badges.includes(badge[0])){this.progress.badges.push(badge[0]);this.time.delayedCall(250,()=>this.showBadgePopup(badge[0],badge[1]));}}
+    if(badge){this.progress.badges||=[];if(!this.progress.badges.includes(badge[0])){this.progress.badges.push(badge[0]);playSfx(this,'sfx_coin');this.time.delayedCall(250,()=>this.showBadgePopup(badge[0],badge[1]));}}
     this.save();
   }
   showBadgePopup(name,reason){
@@ -328,7 +442,7 @@ export class Start extends Phaser.Scene {
     this.tweens.add({targets:popup,alpha:0,delay:3500,duration:450,onComplete:()=>popup.destroy()});
   }
   world(screenTitle,kind){this.sceneryForWorld(kind);this.hud();this.text(640,95,screenTitle,28,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);}
-  room(){this.world('A quiet morning at home','room');const skipReminder=!!this.skipRoomReminderOnce;this.skipRoomReminderOnce=false;const returning=!!this.progress.metRajaAbdullah&&this.progress.completed.includes('room')&&!skipReminder;this.complete('room');if(returning){this.message('Mission reminder','Go rescue Princess Saadong. Visit the palace and follow the map to continue your adventure.',16);return;}this.startDialogue([['You','Welcome! Begin your journey to save Princess Saadong.'],['You','Use the arrow keys to walk through the hallway at the bottom, then press E.']],()=>this.beginMove(520,470,640,625,'leave through the hallway',13));}
+  room(){this.world('A quiet morning at home','room');const skipReminder=!!this.skipRoomReminderOnce;this.skipRoomReminderOnce=false;const returning=!!this.progress.metRajaAbdullah&&this.progress.completed.includes('room')&&!skipReminder;this.complete('room');if(returning){this.message('Mission reminder','Go rescue Princess Saadong. Visit the palace and follow the map to continue your adventure.',16);return;}this.startDialogue([['You','Welcome! Begin your journey to save Princess Saadong.'],['You','Use the arrow keys to walk through the hallway at the bottom, then press E.']],()=>{this.doorMarker(640,625,'Hallway exit');this.beginMove(520,470,640,625,'leave through the hallway',13);});}
   dialogueScreen(kind,npcName,npcColor,lines,next,npcKey=null,playerScale=1.1,playerY=470){
     this.sceneryForWorld(kind);this.hud();if(npcKey&&this.textures.exists(npcKey)){const portrait=this.add.image(900,390,npcKey).setDisplaySize(150,260);this.ui.add(portrait);}else this.npc(880,390,npcName,npcColor);this.avatar(400,playerY,playerScale);this.startDialogue(lines,()=>this.show(next));
   }
@@ -415,11 +529,11 @@ export class Start extends Phaser.Scene {
   }
   drawItemIcon(x,y,item){let c=this.add.circle(x,y,35,item==='Kijang'?0xa97334:0x5b8b50).setStrokeStyle(3,0x65452c);this.ui.add(c);this.text(x,y,item==='Kijang'?'K':'✿',26,'#fff1d2').setOrigin(.5);}
   // Potong 135 mata sekali sahaja dan sambung ke Tok Wak jika kuiznya belum selesai.
-  buyKijang(){if(this.progress.kijang){this.show(16);return;}if(this.progress.coins<135){this.shopInsufficientCoins=true;this.show(20,false);return;}this.progress.coins-=135;this.progress.kijang=true;if(!this.progress.inventory.includes('Kijang'))this.progress.inventory.push('Kijang');this.complete('kijang');this.save();this.message('Kijang purchased!','You bought a Kijang for 135 coins. It has been added to your inventory.');}
+  buyKijang(){if(this.progress.kijang){this.show(16);return;}if(this.progress.coins<135){this.shopInsufficientCoins=true;this.show(20,false);return;}playSfx(this,'sfx_buy');this.progress.coins-=135;this.progress.kijang=true;if(!this.progress.inventory.includes('Kijang'))this.progress.inventory.push('Kijang');this.complete('kijang');this.save();this.message('Kijang purchased!','You bought a Kijang for 135 coins. It has been added to your inventory.');}
   // Tiket 15 mata diperlukan sebelum kapal membawa pemain ke Harbor Ayutthaya.
   harbor(){this.sceneryForWorld('water');this.hud();this.button(390,42,190,42,'← Back to Kota Jelasin',()=>this.show(16));this.text(640,130,'Kota Jelasin Harbor',30,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,555,`Points: ${this.progress.coins}`,18,'#fff1d2',{align:'center'}).setOrigin(.5);this.button(640,620,300,48,this.progress.ticketPurchased?'Board the boat':'Buy boat ticket - 15 points',()=>this.buyBoatTicket());}
   // Tiket dibayar sekali; pembelian menukar scene ke latar Harbor Ayutthaya.
-  buyBoatTicket(){if(this.progress.ticketPurchased){this.show(23);return;}if(this.progress.coins<15){this.message('Not enough points','You need 15 points for the boat ticket.');return;}this.progress.coins-=15;this.progress.ticketPurchased=true;if(!this.progress.inventory.includes('Boat Ticket'))this.progress.inventory.push('Boat Ticket');this.complete('ticket');this.save();this.show(23); }
+  buyBoatTicket(){if(this.progress.ticketPurchased){this.show(23);return;}if(this.progress.coins<15){this.message('Not enough points','You need 15 points for the boat ticket.');return;}playSfx(this,'sfx_buy');this.progress.coins-=15;this.progress.ticketPurchased=true;if(!this.progress.inventory.includes('Boat Ticket'))this.progress.inventory.push('Boat Ticket');this.complete('ticket');this.save();this.show(23); }
   boat(x,y){let g=this.add.graphics();g.fillStyle(0x67452d).fillTriangle(x-145,y+45,x+145,y+45,x+90,y+100);g.fillStyle(0xe2d4ae).fillTriangle(x-25,y-80,x-20,y+35,x+70,y+35);g.fillStyle(0x73503c).fillRect(x-10,y-100,12,145);this.ui.add(g);}
   // Peta Ayutthaya dipaparkan seketika selepas kapal berlepas, kemudian tiba di pelabuhan.
   islands(){if(!this.progress.ticketPurchased){this.show(22);this.message('Ticket required','Buy the 15-point ticket before boarding the boat.');return;}this.hud();this.rounded(160,82,300,70,0xf2dfb8,0x8d6034);this.text(160,82,'Ayutthaya',27,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(175,235,'Harbor',19,'#43291f',{fontStyle:'bold',align:'center',backgroundColor:'#f2dfb8',padding:{x:10,y:5}}).setOrigin(.5);this.text(850,300,'Prasat Nakhon Luang',18,'#43291f',{fontStyle:'bold',align:'center',backgroundColor:'#f2dfb8',padding:{x:10,y:5}}).setOrigin(.5);this.avatar(95,235,.8);this.mapArrivalTimer=this.time.delayedCall(1800,()=>this.show(24,false));}
@@ -449,14 +563,16 @@ export class Start extends Phaser.Scene {
     const okText=this.add.text(0,0,'OK',{fontFamily:'Arial, Helvetica, sans-serif',fontSize:'18px',fontStyle:'bold',color:'#38271d'}).setOrigin(.5);
     okRect.on('pointerdown',()=>{
       popup.destroy();this.dialogOpen=false;
-      this.beginMove(420,540,1110,270,'enter the princess room',()=>this.show(30));
+      this.doorMarker(1110,300,"Princess Saadong's room");
+      this.beginMove(420,540,1110,300,'enter the princess room',()=>this.show(30));
+      this.move.far='Walk to the glowing door';
       // Match the player's size more closely to the guards already drawn in this throne room.
       this.actor.setScale(.75);
     });
     ok.add([okRect,okText]);popup.add(ok);this.ui.add(popup);
   }
   collectCucuk(){this.hud();this.homeButton();this.text(640,130,'Find the Cucuk Sanggul and reach the door',25,'#fff1d2',{fontStyle:'bold',align:'center'}).setOrigin(.5);const item=this.add.image(760,390,'cucuk_sanggul').setDisplaySize(92,200).setInteractive({useHandCursor:true});this.ui.add(item);item.on('pointerdown',()=>this.pickCucuk());this.text(760,510,'Press E or click to pick up',15,'#fff1d2',{backgroundColor:'#30251f',padding:{x:7,y:4}}).setOrigin(.5);this.beginMove(340,540,760,390,'pick up the Cucuk Sanggul',()=>this.pickCucuk());}
-  pickCucuk(){if(!this.progress.inventory.includes('Cucuk Sanggul'))this.progress.inventory.push('Cucuk Sanggul');this.save();this.move={x:1080,y:330,label:'reach the door',next:()=>this.show(30)};this.hint.setText('Move to the door and press E');this.eButton.setVisible(false);this.text(1080,300,'Door',18,'#fff1d2',{backgroundColor:'#30251f',padding:{x:7,y:4}}).setOrigin(.5);}
+  pickCucuk(){if(!this.progress.inventory.includes('Cucuk Sanggul'))this.progress.inventory.push('Cucuk Sanggul');this.save();this.doorMarker(1080,330,"Princess Saadong's room");this.move={x:1080,y:330,label:'enter the princess room',far:'Walk to the glowing door',next:()=>this.show(30)};this.hint.setText('Walk to the glowing door');this.eButton.setVisible(false);}
   princess(){this.hud();this.homeButton();if(!this.progress.inventory.includes('Cucuk Sanggul'))return this.message('You need the Cucuk Sanggul','Return to the room and collect the item first.');if(!this.progress.bungaGiven&&!this.progress.inventory.includes('Bunga Melur'))return this.message('Bunga Melur needed','Bring the Bunga Melur from Tok Wak to Princess Saadong.');this.startDialogue([['You','Princess Saadong, I brought you Bunga Melur from Tok Wak.'],['Princess Saadong','Thank you. The Bunga Melur is precious. Thank you for rescuing me!'],['You','Let us return to Kota Jelasin together.']],()=>{if(!this.progress.bungaGiven){this.progress.inventory=this.progress.inventory.filter(item=>item!=='Bunga Melur');this.progress.bungaGiven=true;this.complete('bungaGiven');}this.complete('rescue');this.progress.completedAt=new Date().toISOString();this.show(31);});}
   finish() { return finishAchievement.call(this, defaults); }
   drawBadge(x, y, label, earned) { return drawBadge.call(this, x, y, label, earned); }
@@ -468,7 +584,7 @@ export class Start extends Phaser.Scene {
     this.dialog=this.text(190,548,'',21,'#fff7e4',{wordWrap:{width:820},lineSpacing:8});
     this.dialogButton=this.button(1065,642,170,46,'Continue · Enter',()=>this.advanceDialogue());this.typeLine();
   }
-  typeLine(){let [who,s]=this.lines[this.line],i=0;this.speaker.setText(who);this.dialog.setText('');if(this.instantDialogue){this.dialog.setText(s);return;}this.timer=this.time.addEvent({delay:28,repeat:s.length,callback:()=>{i++;this.dialog.setText(s.slice(0,i));if(i>=s.length){this.timer?.remove();this.timer=null;}}});}
+  typeLine(){let [who,s]=this.lines[this.line],i=0;this.speaker.setText(who);this.dialog.setText('');if(this.instantDialogue){this.dialog.setText(s);return;}this.timer=this.time.addEvent({delay:28,repeat:s.length,callback:()=>{i++;this.dialog.setText(s.slice(0,i));const ch=s[i-1];if(ch&&ch!==' '&&i%3===0)playSfx(this,'sfx_blip',{rate:.95+Math.random()*.1});if(i>=s.length){this.timer?.remove();this.timer=null;}}});}
   advanceDialogue(){
     if(this.timer){this.timer.remove();this.timer=null;this.dialog.setText(this.lines[this.line][1]);return;}
     this.line++;if(this.line<this.lines.length){this.typeLine();return;}
@@ -477,8 +593,8 @@ export class Start extends Phaser.Scene {
   message(title,body,nextScreen=this.screen){this.ui.add(this.add.rectangle(640,360,1280,720,0x111820,.42).setInteractive());this.rounded(640,360,650,320,0xfff4dc,0x986b3f);this.text(640,270,title,29,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,350,body,20,'#4b2d22',{align:'center',wordWrap:{width:530}}).setOrigin(.5);this.button(640,455,190,50,'Continue',()=>this.show(nextScreen,false));}
   challenge() { return challenge.call(this); }
   // Mainkan fail serunai sebenar untuk setiap jawapan coding yang betul.
-  playSerunai(){if(this.muted||!this.cache.audio.exists('serunai_song'))return;this.serunaiSound?.stop();this.serunaiSound?.destroy();this.serunaiSound=this.sound.add('serunai_song',{volume:.65});this.serunaiSound.play();}
+  playSerunai(){if(this.muted||!this.cache.audio.exists('serunai_song'))return;this.serunaiSound?.stop();this.serunaiSound?.destroy();duck(this,.15);this.serunaiSound=this.sound.add('serunai_song',{volume:.65});this.serunaiSound.once('complete',()=>{this.serunaiSound?.destroy();this.serunaiSound=null;unduck(this);});this.serunaiSound.play();}
   // Lagu berhenti hanya apabila adegan Raja Narai rebah bermula.
-  stopSerunai(){this.serunaiSound?.stop();this.serunaiSound?.destroy();this.serunaiSound=null;}
+  stopSerunai(){this.serunaiSound?.stop();this.serunaiSound?.destroy();this.serunaiSound=null;unduck(this);}
 
 }

@@ -2,30 +2,78 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CodeMaster++</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2a1d14">
+  <meta name="description" content="Learn C++ pointers through a Malay-heritage adventure in CodeMaster++.">
+  <meta property="og:title" content="CodeMaster++ — Learn C++ through an adventure">
+  <meta property="og:description" content="Learn pointers, solve quizzes, and rescue Princess Saadong.">
+  <meta property="og:image" content="assets/home_ui.png">
+  <title>CodeMaster++ — Learn C++ through an adventure</title>
+  <link rel="icon" href="thumbnail.png" type="image/png">
+  <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<style>
-    body {
-      margin: 0;
-      background: #18212f;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      font-family: 'Nunito', Arial, Helvetica, sans-serif;
-      overflow: hidden;
-    }
-    #game-container { width: min(100vw, 1280px); height: min(100vh, 720px); }
-    canvas { display: block; image-rendering: auto; }
-  </style>
+  <link rel="stylesheet" href="landing.css">
 </head>
 <body>
-  <div id="game-container"></div>
-
-  <script src="phaser.js"></script>
-  <script type="module" src="src/main.js"></script>
+  <main id="landing" class="landing-page">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-shade"></div>
+      <div class="hero-copy">
+        <p class="eyebrow">AN ADVENTURE IN C++</p>
+        <h1 id="hero-title">CodeMaster++</h1>
+        <p class="tagline">Ilmu hari ini, pemimpin masa depan.</p>
+        <p class="hero-description">Learn C++ pointers, explore a world inspired by Malay heritage, and help rescue Princess Saadong.</p>
+        <button id="start-game" class="primary-button" type="button">Mula Bermain</button>
+      </div>
+      <span class="scroll-cue" aria-hidden="true">Discover the adventure ↓</span>
+    </section>
+    <section class="content-section" aria-labelledby="features-title">
+      <p class="eyebrow section-eyebrow">LEARN BY PLAYING</p><h2 id="features-title">Your learning adventure</h2>
+      <div class="feature-grid">
+        <article class="feature-card"><span class="feature-icon" aria-hidden="true">&amp; *</span><h3>Learn pointers</h3><p>Explore friendly notes and examples that make addresses and dereferencing easier to understand.</p></article>
+        <article class="feature-card"><span class="feature-icon" aria-hidden="true">✦</span><h3>Quizzes &amp; rewards</h3><p>Test your understanding, earn coins and XP, and collect badges as you progress.</p></article>
+        <article class="feature-card"><span class="feature-icon" aria-hidden="true">♫</span><h3>Serunai coding challenge</h3><p>Complete small C++ pointer tasks to sound the serunai and continue your quest.</p></article>
+      </div>
+    </section>
+    <section class="how-section" aria-labelledby="how-title">
+      <p class="eyebrow section-eyebrow">READY, PLAYER?</p><h2 id="how-title">How to play</h2>
+      <ol class="steps"><li><span>1</span><div><h3>Explore</h3><p>Meet the people of Kota Jelasin and follow the story.</p></div></li><li><span>2</span><div><h3>Learn &amp; solve</h3><p>Read pointer notes, answer quizzes, and practise in the coding challenge.</p></div></li><li><span>3</span><div><h3>Complete the quest</h3><p>Gather what you need and rescue Princess Saadong.</p></div></li></ol>
+    </section>
+    <footer>Faculty of Computing and Meta-Technology, Universiti Pendidikan Sultan Idris (UPSI)</footer>
+  </main>
+  <div id="game-shell" hidden>
+    <div id="game-backdrop" aria-hidden="true"></div>
+    <div id="game-container"></div>
+    <button id="fullscreen-toggle" type="button" aria-label="Enter fullscreen">⛶</button>
+    <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Loading your adventure…</span></div>
+  </div>
+  <div id="rotate-prompt" role="status"><div><span aria-hidden="true">↻</span><h2>Putar telefon anda ke mod melintang</h2><p>Turn your phone sideways to play.</p></div></div>
+  <script type="module">
+    const startButton=document.querySelector('#start-game');
+    const landing=document.querySelector('#landing');
+    const shell=document.querySelector('#game-shell');
+    const loading=document.querySelector('#loading');
+    window.codeMasterExitToLanding=()=>{document.querySelector('.auth-overlay')?.remove();shell.hidden=true;landing.hidden=false;};
+    const fullscreen=document.querySelector('#fullscreen-toggle');
+    let launched=false;
+    if(localStorage.getItem('codemasterPlayed')==='yes')startButton.textContent='Sambung Bermain';
+    if(!document.fullscreenEnabled)fullscreen.hidden=true;
+    startButton.addEventListener('click',async()=>{
+      if(launched){landing.hidden=true;shell.hidden=false;window.codeMasterShowAuth?.();return;}
+      launched=true;startButton.disabled=true;
+      landing.hidden=true;shell.hidden=false;loading.hidden=false;
+      try{
+        await document.fonts.load('700 20px Nunito');
+        await document.fonts.load('700 30px Cinzel');
+        await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='phaser.js';script.onload=resolve;script.onerror=()=>reject(new Error('Could not load Phaser.'));document.head.append(script);});
+        await import('./src/main.js');
+        localStorage.setItem('codemasterPlayed','yes');
+      }catch(error){loading.innerHTML='<span>Could not start the game. Refresh and try again.</span>';console.error(error);launched=false;startButton.disabled=false;return;}
+      loading.hidden=true;startButton.disabled=false;
+    });
+    fullscreen.addEventListener('click',async()=>{if(!document.fullscreenElement)await shell.requestFullscreen?.();else await document.exitFullscreen?.();});
+  </script>
 </body>
 </html>
