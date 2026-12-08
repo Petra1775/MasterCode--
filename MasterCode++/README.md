@@ -2,7 +2,9 @@
 
 CodeMaster++ is a browser-based Phaser adventure for learning C++ pointers. Explore Kota Jelasin and Ayutthaya, complete quizzes, collect story items, and rescue Princess Saadong.
 
-The responsive landing page loads before Phaser. Select **Mula Bermain** to start; returning visitors see **Sambung Bermain**. The game is designed for landscape play on phones and tablets and offers a fullscreen control where the browser supports it.
+The responsive landing page loads before Phaser. Select **Start Playing** to start; returning visitors see **Continue Playing**. The game is designed for landscape play on phones and tablets and offers a fullscreen control where the browser supports it.
+
+**Development of a Web-Based Game for Learning C++ Programming**
 
 ## Run locally
 

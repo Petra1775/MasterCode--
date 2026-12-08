@@ -1,123 +1,145 @@
-function addImage(scene, key, x, y, width, height) {
-    if (!scene.textures.exists(key)) return null;
-    const image = scene.add.image(x, y, key).setDisplaySize(width, height);
-    scene.ui.add(image);
-    return image;
+import { element, iconSvg, openPanel, panelButton } from '../ui/overlay.js';
+
+const BADGES = [
+    ['First Steps', 'Earned by starting your adventure and leaving home.', 'firststep.png', p => p.completedKeys.includes('room') || p.completedKeys.includes('pakYong') || (p.progress.badges || []).includes('First Steps')],
+    ['Pointer Adept', 'Earned by completing Pak Yong’s pointer quiz.', 'pointeradept.png', p => p.completedKeys.includes('pakYong') || (p.progress.badges || []).includes('Pointer Adept')],
+    ['Explorer', 'Earned by visiting Tok Wak and completing her quiz.', 'explorer.png', p => p.completedKeys.includes('bunga') || (p.progress.badges || []).includes('Explorer')],
+    ['Rescuer', 'Earned by rescuing Princess Saadong.', 'rescuer.png', p => p.completedKeys.includes('rescue') || (p.progress.badges || []).includes('Rescuer')]
+];
+
+const ITEMS = [
+    ['Serunai', 'A flute used in the pointer challenge.', 'assets/serunai.png', p => p.has('Serunai')],
+    ['Kijang', 'A story item for Raja Narai.', 'assets/kijang/kijang.png', p => p.has('Kijang')],
+    ['Bunga Melur', 'A jasmine flower for Princess Saadong.', 'assets/bunga_melur.png', p => p.has('Bunga Melur')],
+    ['Cucuk Sanggul', 'Collected after the palace challenge.', 'assets/cucuk_sanggul.png', p => p.has('Cucuk Sanggul') || p.has('Susuk Sanggul')],
+    ['Boat Ticket', 'Used to travel between harbors.', 'assets/boatticket.jpg', p => p.has('Boat Ticket')]
+];
+
+function card(title, className) {
+    const node = element('article', className);
+    const heading = element('h2', '', title);
+    node.append(heading);
+    return node;
 }
 
 export function drawProgress(scene) {
-    scene.overlay('Your progress', 'Coins, learning milestones and collected items');
-    // Return to the exact scene that opened Progress, including keyboard shortcut P.
-    scene.button(1190, 42, 125, 42, '← Back', () => scene.returnFromProgress());
-
+    const panel = openPanel(scene, {
+        title: 'Your progress',
+        subtitle: 'Coins, experience, story items and learning milestones.',
+        closeLabel: '← Back',
+        onClose: () => scene.returnFromProgress()
+    });
     const progress = scene.progress;
     const completedKeys = [...new Set([...(progress.lifetimeCompleted || []), ...(progress.completed || [])])];
-    const completed = ['pakYong', 'kijang', 'bunga', 'king', 'rescue']
-        .filter((key) => completedKeys.includes(key)).length;
-    const metrics = [
-        { x: 420, label: 'COINS', value: String(progress.coins ?? 0), color: '#a66d17' },
-        { x: 640, label: 'EXPERIENCE', value: `${progress.xp ?? 0} XP`, color: '#426d53' },
-        { x: 860, label: 'LEVELS COMPLETE', value: `${completed} / 5`, color: '#426d53' }
-    ];
-
-    metrics.forEach(({ x, label, value, color }) => {
-        scene.rounded(x, 238, 220, 116, 0xfffbf3, 0xd2bd95);
-        scene.text(x, 205, label, 16, '#765334', { fontStyle: 'bold', align: 'center', letterSpacing: 1.1, wordWrap: { width: 195 } }).setOrigin(0.5);
-        scene.text(x, 248, value, 30, color, { fontStyle: 'bold', align: 'center', wordWrap: { width: 190 } }).setOrigin(0.5);
-        if (label === 'LEVELS COMPLETE') {
-            const barWidth = 145;
-            const backgroundBar = scene.add.rectangle(x, 286, barWidth, 10, 0xe4d1ad).setOrigin(0.5).setStrokeStyle(1, 0xc39a61);
-            scene.ui.add(backgroundBar);
-            const fillWidth = Math.max(0, barWidth * completed / 5);
-            if (fillWidth) scene.ui.add(scene.add.rectangle(x - barWidth / 2 + fillWidth / 2, 286, fillWidth, 10, 0x5f8b62).setOrigin(0.5));
-        }
-    });
-
-    scene.rounded(640, 405, 840, 174, 0xf5e5c8, 0xc39a61);
-    scene.text(265, 333, 'Your inventory', 22, '#43291f', { fontStyle: 'bold' });
-    const inventory = Array.isArray(progress.inventory) ? progress.inventory : [];
-    if (!inventory.length) {
-        scene.text(640, 408, 'No items collected yet. Your items will appear here.', 17, '#765334', {
-            align: 'center', wordWrap: { width: 690 }
-        }).setOrigin(0.5);
-    } else {
-        const shownItems = inventory.slice(0, 4);
-        shownItems.forEach((item, i) => {
-            const x = 365 + i * 183;
-            const key = item === 'Bunga Melur' ? 'bunga_melur' : item === 'Cucuk Sanggul' ? 'cucuk_sanggul' : item === 'Kijang' ? 'kijang' : item === 'Serunai' ? 'serunai' : item === 'Boat Ticket' ? 'boat_ticket' : null;
-            if (key) addImage(scene, key, x, 400, 60, 60);
-            else scene.drawItemIcon(x, 400, item);
-            scene.text(x, 446, item, 15, '#4b2d22', {
-                align: 'center', wordWrap: { width: 165, useAdvancedWrap: true }
-            }).setOrigin(0.5);
-        });
-        if (inventory.length > shownItems.length) {
-            scene.text(640, 478, `+ ${inventory.length - shownItems.length} more item${inventory.length - shownItems.length === 1 ? '' : 's'}`,
-                14, '#765334', { align: 'center' }).setOrigin(0.5);
-        }
+    const completed = ['pakYong', 'kijang', 'bunga', 'king', 'rescue'].filter(key => completedKeys.includes(key)).length;
+    const stats = element('div', 'cm-grid cm-grid--four');
+    const addStat = (label, value, icon = null) => {
+        const stat = element('article', 'cm-stat');
+        stat.append(element('span', 'cm-stat__label', label));
+        const amount = element('strong', 'cm-stat__value', value);
+        if (icon) { const row = element('div', 'cm-stat__amount'); row.append(iconSvg(icon), amount); stat.append(row); }
+        else stat.append(amount);
+        return stat;
+    };
+    stats.append(addStat('Coins', String(progress.coins ?? 0), 'coin'));
+    stats.append(addStat('Experience', `${progress.xp ?? 0} XP`));
+    const hearts = addStat('Hearts', `${progress.hearts ?? 0} / 3`);
+    const heartIcons = element('div', 'cm-stat__icons');
+    for (let i = 0; i < 3; i++) {
+        const heart = iconSvg('heart'); heart.classList.toggle('is-empty', i >= (progress.hearts ?? 0)); heartIcons.append(heart);
     }
+    hearts.append(heartIcons); stats.append(hearts);
+    stats.append(addStat('Levels complete', `${completed} / 5`));
+    panel.body.append(stats);
 
-    scene.rounded(640, 580, 840, 140, 0xf5e5c8, 0xc39a61);
-    scene.text(265, 514, 'Milestone badges', 21, '#43291f', { fontStyle: 'bold' });
-    const badges = [
-        ['First Steps', completedKeys.includes('room') || completedKeys.includes('pakYong') || (progress.badges || []).includes('First Steps')],
-        ['Pointer Adept', completedKeys.includes('pakYong') || (progress.badges || []).includes('Pointer Adept')],
-        ['Explorer', completedKeys.includes('bunga') || (progress.badges || []).includes('Explorer')],
-        ['Rescuer', completedKeys.includes('rescue') || (progress.badges || []).includes('Rescuer')]
-    ];
-    badges.forEach(([label, earned], i) => {
-        const x = 390 + i * 167;
-        const badgeKey = ({ 'First Steps': 'badge_firststep', 'Pointer Adept': 'badge_pointeradept', Explorer: 'badge_explorer', Rescuer: 'badge_rescuer' })[label];
-        if (scene.textures.exists(badgeKey)) {
-            scene.ui.add(scene.add.image(x, 574, badgeKey).setDisplaySize(58, 58).setAlpha(earned ? 1 : 0.38));
-            scene.text(x, 616, label, 13, '#4b2d22', { align: 'center' }).setOrigin(0.5);
-        } else scene.drawBadge(x, 574, label, earned);
-        scene.text(x, 638, earned ? 'Earned' : 'Locked', 12, earned ? '#4b7b4e' : '#85755e', { align: 'center' }).setOrigin(0.5);
+    const progressBar = element('div', 'cm-progress');
+    const segments = element('div', 'cm-progress__segments');
+    segments.setAttribute('role', 'progressbar'); segments.setAttribute('aria-label', 'Levels complete');
+    segments.setAttribute('aria-valuemin', '0'); segments.setAttribute('aria-valuemax', '5'); segments.setAttribute('aria-valuenow', String(completed));
+    for (let i = 0; i < 5; i++) { const segment = element('span', `cm-progress__segment${i < completed ? ' is-filled' : ''}`); segments.append(segment); }
+    progressBar.append(segments, element('span', 'cm-muted', `${Math.round(completed / 5 * 100)}% complete`));
+    panel.body.append(progressBar);
+
+    const inventorySection = element('section', 'cm-panel-section');
+    inventorySection.append(element('h2', '', 'Inventory'));
+    const inventoryGrid = element('div', 'cm-grid cm-grid--four');
+    const ownedItems = new Set(Array.isArray(progress.inventory) ? progress.inventory : []);
+    const itemState = { has: name => ownedItems.has(name) };
+    ITEMS.forEach(([name, caption, image, isOwned]) => {
+        const owned = isOwned(itemState);
+        const item = element('article', 'cm-item');
+        const picture = element('img'); picture.src = image; picture.alt = owned ? name : `${name}, not found yet`;
+        if (!owned) picture.classList.add('is-locked');
+        item.append(picture, element('strong', 'cm-item__name', name), element('span', 'cm-item__caption', caption));
+        const status = element('span', `cm-chip${owned ? '' : ' cm-chip--locked'}`);
+        if (!owned) status.append(iconSvg('lock'));
+        status.append(document.createTextNode(owned ? 'Collected' : 'Not found yet'));
+        item.append(status);
+        inventoryGrid.append(item);
     });
+    inventorySection.append(inventoryGrid); panel.body.append(inventorySection);
+
+    const badgeSection = element('section', 'cm-panel-section');
+    badgeSection.append(element('h2', '', 'Milestone badges'));
+    const badgeGrid = element('div', 'cm-grid cm-grid--four');
+    const badgeContext = { progress, completedKeys };
+    BADGES.forEach(([name, hint, image, isEarned]) => {
+        const earned = isEarned(badgeContext);
+        const badge = element('article', `cm-badge ${earned ? 'is-earned' : 'is-locked'}`);
+        const picture = element('img'); picture.src = `assets/${image}`; picture.alt = `${name} badge`;
+        badge.append(picture, element('strong', 'cm-badge__name', name), element('span', 'cm-badge__hint', hint));
+        const status = element('span', `cm-chip${earned ? '' : ' cm-chip--locked'}`);
+        if (!earned) status.append(iconSvg('lock'));
+        status.append(document.createTextNode(earned ? 'Earned' : 'Locked'));
+        badge.append(status);
+        badgeGrid.append(badge);
+    });
+    badgeSection.append(badgeGrid); panel.body.append(badgeSection);
 }
 
 export function drawGuide(scene) {
-    scene.overlay('How to play', 'A quick guide to moving through the story and its challenges');
-    scene.homeButton();
+    const panel = openPanel(scene, { title: 'How to play', subtitle: 'A quick guide to moving through the story and its challenges.', closeLabel: '← Home', onClose: () => scene.show(3) });
     const instructions = [
-        ['Move', 'Use the arrow keys to move. Press Esc to return to the main menu.'],
-        ['Interact', 'Walk near a door, character, or object. Press E when the prompt appears.'],
-        ['Quizzes', 'Choose an answer. A correct answer earns coins or story items; a wrong answer costs a heart.'],
-        ['Pointer challenge', 'Type C++ code and check your answer. Read the instructions carefully before submitting.'],
-        ['Progress', 'Open Progress or press P to see coins, XP, items, and badges.'],
-        ['Main Mission', 'Press C or choose C · Mission to view Raja Abdullah’s mission checklist.']
+        ['move', 'Move', 'Use the arrow keys or WASD. On a touch screen, use the on-screen D-pad.'],
+        ['interact', 'Interact', 'Walk near a door, character or object and press E (or the E button on touch) when the prompt appears.'],
+        ['quiz', 'Quizzes', 'Choose an answer. A correct answer earns coins or story items; a wrong answer costs a heart.'],
+        ['code', 'Pointer challenge', 'Type C++ code to complete each task. Use the hints if you get stuck.'],
+        ['progress', 'Progress', 'Press P to see your coins, XP, items and badges.'],
+        ['mission', 'Main Mission', 'Press C to see your mission checklist.']
     ];
-    instructions.forEach(([heading, body], i) => {
-        // Lay the five instructions out as balanced cards with readable line lengths.
-        const column = i % 2;
-        const row = Math.floor(i / 2);
-        const x = column === 0 ? 420 : 860;
-        const y = 238 + row * 132;
-        scene.rounded(x, y, 400, 108, 0xfffbf3, 0xd2bd95);
-        scene.text(x, y - 25, heading, 19, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
-        scene.text(x, y + 12, body, 16, '#4b2d22', { align: 'center', wordWrap: { width: 350 } }).setOrigin(.5);
+    const grid = element('div', 'cm-grid cm-grid--three');
+    instructions.forEach(([icon, title, description]) => {
+        const guide = element('article', 'cm-guide-card');
+        guide.append(iconSvg(icon), element('h2', '', title), element('p', '', description));
+        grid.append(guide);
     });
+    panel.body.append(grid);
+    const shortcuts = element('div', 'cm-shortcuts');
+    shortcuts.append(element('strong', '', 'Keyboard shortcuts'));
+    [['Arrow keys / WASD', 'move'], ['E', 'interact'], ['C', 'mission'], ['P', 'progress'], ['Esc', 'menu']].forEach(([key, action]) => {
+        shortcuts.append(element('span', 'cm-key', `${key}: ${action}`));
+    });
+    panel.body.append(shortcuts);
 }
 
 export function drawProfile(scene) {
-    scene.overlay('Your profile', 'Manage the account details linked to your adventure');
-    scene.homeButton();
-    // Show the user's photocard beside the account information.
-    scene.rounded(350, 400, 230, 350, 0xfffbf3, 0xd2bd95);
-    addImage(scene, 'photocard', 350, 390, 160, 240);
-    scene.text(350, 545, 'Adventurer', 18, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
-
+    const panel = openPanel(scene, { title: 'Your profile', subtitle: 'Account details linked to your adventure.', closeLabel: '← Home', onClose: () => scene.show(3) });
+    const layout = element('div', 'cm-profile');
+    const photo = element('div', 'cm-profile-photo');
+    const image = element('img'); image.src = 'assets/main_character/photocard.png'; image.alt = 'CodeMaster++ player photocard';
+    photo.append(image, element('strong', '', scene.progress.username || 'Adventurer'));
+    const fields = element('div', 'cm-profile-fields');
     const rows = [
         ['Username', scene.progress.username || 'Adventurer', 'username'],
         ['Email', scene.progress.email || 'Not connected', 'email'],
-        ['Password', '••••••••', 'password']
+        ['Password', 'Saved securely by your account provider', 'password']
     ];
-    rows.forEach(([label, value, field], i) => {
-        const y = 250 + i * 108;
-        scene.rounded(770, y + 24, 500, 88, 0xfffbf3, 0xd2bd95);
-        scene.text(540, y + 2, label, 16, '#765334', { fontStyle: 'bold' });
-        scene.text(540, y + 29, value, 18, '#4b2d22', { wordWrap: { width: 300, useAdvancedWrap: true } });
-        scene.button(950, y + 24, 125, 46, 'Edit', () => scene.changeProfileField(field));
+    rows.forEach(([label, value, field]) => {
+        const row = element('div', 'cm-profile-row');
+        const copy = element('div'); copy.append(element('strong', '', label), element('p', '', value));
+        row.append(copy, panelButton('Edit', () => scene.changeProfileField(field)));
+        fields.append(row);
     });
-    scene.button(770, 600, 230, 50, 'Delete Account', () => scene.deleteAccount(), false, 0x873d32);
+    fields.append(panelButton('Delete Account', () => scene.deleteAccount(), 'danger'));
+    layout.append(photo, fields); panel.body.append(layout);
 }

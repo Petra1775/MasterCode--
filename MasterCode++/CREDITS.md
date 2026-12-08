@@ -1,23 +1,21 @@
 # Audio credits
 
-Please complete every `TODO` before public deployment. No audio files were found under `assets/audio/` when this file was prepared; the entries below describe the requested filenames.
+Audio is loaded from `assets/sound/`. Confirm each source URL and licence before public deployment.
 
-| File name | Track title | Creator/channel | Source URL | Licence |
+| Game key | File name | Creator/channel | Source URL | Licence |
 |---|---|---|---|---|
-| `bgm_menu.mp3` | Menu theme | TODO | TODO | TODO |
-| `bgm_map.mp3` | Map theme | TODO | TODO | TODO |
-| `bgm_quiz.mp3` | Quiz theme | TODO | TODO | TODO |
-| `bgm_forest.mp3` | Mysterious Forest Sounds | The Guild of Ambient... | TODO | TODO |
-| `bgm_palace.mp3` | Palace theme | TODO | TODO | TODO |
-| `amb_market.mp3` | Market ambience | TODO | TODO | TODO |
-| `amb_harbor.mp3` | Harbor ambience | TODO | TODO | TODO |
-| `amb_forest.mp3` | Mysterious Forest Sounds | TODO | TODO | TODO |
-| `sfx_click.mp3` | Button click | TODO | TODO | TODO |
-| `sfx_correct.mp3` | Correct answer | TODO | TODO | TODO |
-| `sfx_wrong.mp3` | Incorrect answer | TODO | TODO | TODO |
-| `sfx_coin.mp3` | Coin reward | TODO | TODO | TODO |
-| `sfx_buy.mp3` | Purchase | TODO | TODO | TODO |
-| `sfx_blip.mp3` | Dialogue blip | TODO | TODO | TODO |
-| `serunai.mp3` | Serunai | TODO | TODO | TODO |
-| `jingle_win.mp3` | Victory jingle | TODO | TODO | TODO |
-| `jingle_lose.mp3` | Game over jingle | TODO | TODO | TODO |
+| `bgm_menu` | `Warisan Gamelan Melayu - Lambang SariTurun Gambang - WarisanNusantara.mp3` | WarisanNusantara | TODO | TODO |
+| `bgm_map`, `bgm_quiz` | Fallback to `bgm_menu` at 0.18 volume; no separate matching files are present. | — | — | — |
+| `amb_forest` | `Mysterious Forest Sounds Fantasy Nature Ambience - The Guild of Ambience.mp3` | The Guild of Ambience | TODO | TODO |
+| `bgm_palace` | `Royal Court Music & Dance of Thailand, 2021 presentation - Anant Narkkong.mp3` | Anant Narkkong | TODO | TODO |
+| `amb_market` | `EFEK SUARA SUASANA PASAR  TRADISIONAL MARKET SOUND EFFECT - Kumpulan Sound Effect.mp3` | Kumpulan Sound Effect | TODO | TODO |
+| `amb_harbor` | `Ocean - Suara ombak laut di atas kapal - MAMANG CLIPER.mp3` | MAMANG CLIPER | TODO | TODO |
+| `sfx_click` | `Free Button Click Sound Effect  Crisp UI Click SFX for Games - Game Audio.mp3` | Game Audio | TODO | TODO |
+| `sfx_correct` | `Correct Ding - Sound effect (HD) - HighQualitySFX.mp3` | HighQualitySFX | TODO | TODO |
+| `sfx_wrong` | `EXTREMELY LOUD INCORRECT BUZZER - EverGrown.mp3` | EverGrown | TODO | TODO |
+| `sfx_coin` | `level up coin sound effect - ff FUn.mp3` | ff FUn | TODO | TODO |
+| `sfx_buy` | `Cha-Ching Sound Effect - Royalty Free Sounds.mp3` | Royalty Free Sounds | TODO | TODO |
+| `sfx_blip` | `Text blip sound effect - JFLHV.mp3` | JFLHV | TODO | TODO |
+| `serunai_song` | `serunai.mp3.mp3` | TODO | TODO | TODO |
+| `jingle_win` | `Final Fantasy Victory Fanfare - Sound Effect [HQ] - AudioFX.mp3` | AudioFX | TODO | TODO |
+| `jingle_lose` | `Sad Game Over Sound Effect - Sound Effect Land.mp3` | Sound Effect Land | TODO | TODO |

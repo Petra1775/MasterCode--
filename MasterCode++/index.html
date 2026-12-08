@@ -4,10 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2a1d14">
-  <meta name="description" content="Learn C++ pointers through a Malay-heritage adventure in CodeMaster++.">
+  <meta name="description" content="Development of a Web-Based Game for Learning C++ Programming">
   <meta property="og:title" content="CodeMaster++ — Learn C++ through an adventure">
-  <meta property="og:description" content="Learn pointers, solve quizzes, and rescue Princess Saadong.">
+  <meta property="og:description" content="Development of a Web-Based Game for Learning C++ Programming">
   <meta property="og:image" content="assets/home_ui.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="CodeMaster++ — Learn C++ through an adventure">
+  <meta name="twitter:description" content="Development of a Web-Based Game for Learning C++ Programming">
+  <meta name="twitter:image" content="assets/home_ui.png">
   <title>CodeMaster++ — Learn C++ through an adventure</title>
   <link rel="icon" href="thumbnail.png" type="image/png">
   <link rel="manifest" href="manifest.json">
@@ -15,6 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="landing.css">
+  <link rel="stylesheet" href="src/ui/overlay.css">
 </head>
 <body>
   <main id="landing" class="landing-page">
@@ -23,9 +28,9 @@
       <div class="hero-copy">
         <p class="eyebrow">AN ADVENTURE IN C++</p>
         <h1 id="hero-title">CodeMaster++</h1>
-        <p class="tagline">Ilmu hari ini, pemimpin masa depan.</p>
-        <p class="hero-description">Learn C++ pointers, explore a world inspired by Malay heritage, and help rescue Princess Saadong.</p>
-        <button id="start-game" class="primary-button" type="button">Mula Bermain</button>
+        <p class="tagline">Development of a Web-Based Game for Learning C++ Programming</p>
+        <p class="hero-description">Learn C++ pointers in a world inspired by Malay heritage, and help rescue Princess Saadong.</p>
+        <button id="start-game" class="primary-button" type="button">Start Playing</button>
       </div>
       <span class="scroll-cue" aria-hidden="true">Discover the adventure ↓</span>
     </section>
@@ -49,7 +54,7 @@
     <button id="fullscreen-toggle" type="button" aria-label="Enter fullscreen">⛶</button>
     <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Loading your adventure…</span></div>
   </div>
-  <div id="rotate-prompt" role="status"><div><span aria-hidden="true">↻</span><h2>Putar telefon anda ke mod melintang</h2><p>Turn your phone sideways to play.</p></div></div>
+  <div id="rotate-prompt" role="status"><div><span aria-hidden="true">↻</span><h2>Rotate your phone to landscape mode</h2><p>Turn your phone sideways to play.</p></div></div>
   <script type="module">
     const startButton=document.querySelector('#start-game');
     const landing=document.querySelector('#landing');
@@ -58,7 +63,7 @@
     window.codeMasterExitToLanding=()=>{document.querySelector('.auth-overlay')?.remove();shell.hidden=true;landing.hidden=false;};
     const fullscreen=document.querySelector('#fullscreen-toggle');
     let launched=false;
-    if(localStorage.getItem('codemasterPlayed')==='yes')startButton.textContent='Sambung Bermain';
+    if(localStorage.getItem('codemasterPlayed')==='yes')startButton.textContent='Continue Playing';
     if(!document.fullscreenEnabled)fullscreen.hidden=true;
     startButton.addEventListener('click',async()=>{
       if(launched){landing.hidden=true;shell.hidden=false;window.codeMasterShowAuth?.();return;}

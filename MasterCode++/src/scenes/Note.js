@@ -1,3 +1,5 @@
+import { element, openPanel, panelButton } from '../ui/overlay.js';
+
 const NOTE_PAGES = [
     {
         title: 'What is a pointer?',
@@ -29,25 +31,23 @@ const NOTE_PAGES = [
 export function drawNotes(scene, screen) {
     const index = Math.max(0, Math.min(NOTE_PAGES.length - 1, screen - 7));
     const note = NOTE_PAGES[index];
-    scene.overlay('Pointer Notes');
-    scene.homeButton();
-
-    const topics = NOTE_PAGES.map((item, i) => [item.title, i]);
-    topics.forEach(([label, i]) => {
-        scene.button(350, 225 + i * 72, 270, 54, label, () => scene.show(7 + i), i === index);
+    const panel = openPanel(scene, { title: 'Pointer Notes', subtitle: 'Browse clear explanations and C++ examples.', closeLabel: '← Home', onClose: () => scene.show(3) });
+    const layout = element('div', 'cm-notes-layout');
+    const topics = element('nav', 'cm-note-topics');
+    topics.setAttribute('aria-label', 'Pointer note topics');
+    NOTE_PAGES.forEach((item, i) => {
+        const topic = panelButton(item.title, () => scene.show(7 + i), i === index ? 'primary' : 'secondary');
+        if (i === index) topic.setAttribute('aria-current', 'page');
+        topics.append(topic);
     });
-
-    // Give the reading area its own card so the lesson is distinct from the topic list.
-    scene.rounded(805, 415, 570, 420, 0xfffbf3, 0xd2bd95);
-    scene.text(790, 225, note.title, 25, '#43291f', { fontStyle: 'bold', wordWrap: { width: 520 }, align: 'center' }).setOrigin(0.5);
-    // Keep the explanation in a dedicated band above the code sample.
-    scene.text(545, 270, note.body, 15, '#3d3027', { wordWrap: { width: 500 }, lineSpacing: 2 });
-
-    const codePanel = scene.add.rectangle(805, 485, 530, 145, 0x182b3b).setStrokeStyle(3, 0xb58b4e);
-    scene.ui.add(codePanel);
-    const codeSize = note.code.split('\n').length > 6 ? 13 : 15;
-    scene.text(555, 420, note.code, codeSize, '#f3f1e9', { fontFamily: 'Consolas, monospace', lineSpacing: 2, wordWrap: { width: 490, useAdvancedWrap: true } });
-
-    scene.button(735, 610, 125, 42, 'Previous', () => scene.show(Math.max(7, screen - 1)), index === 0);
-    scene.button(875, 610, 125, 42, 'Next', () => scene.show(Math.min(11, screen + 1)), index === NOTE_PAGES.length - 1);
+    const content = element('article', 'cm-note-content');
+    content.append(element('h2', '', note.title), element('p', '', note.body));
+    const code = element('pre', 'cm-code'); code.textContent = note.code; code.setAttribute('aria-label', 'C++ code example');
+    content.append(code); layout.append(topics, content); panel.body.append(layout);
+    panel.footer.append(
+        panelButton('Previous', () => scene.show(Math.max(7, screen - 1))),
+        panelButton('Next', () => scene.show(Math.min(11, screen + 1)), 'primary')
+    );
+    panel.footer.children[0].disabled = index === 0;
+    panel.footer.children[1].disabled = index === NOTE_PAGES.length - 1;
 }

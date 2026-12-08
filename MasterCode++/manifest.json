@@ -1,7 +1,7 @@
 {
   "name": "CodeMaster++",
   "short_name": "CodeMaster++",
-  "description": "Learn C++ pointers through an adventure.",
+  "description": "Development of a Web-Based Game for Learning C++ Programming",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

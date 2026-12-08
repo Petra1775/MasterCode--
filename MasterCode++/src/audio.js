@@ -1,28 +1,25 @@
 // Keep the music, ambience and effect paths/levels together for easy tuning.
 // Make sure every track is properly licensed before public deployment.
 export const AUDIO_FILES = [
-  { key: 'bgm_menu', file: 'assets/audio/bgm_menu.mp3', type: 'bgm', volume: 0.30, title: 'Menu theme' },
-  { key: 'bgm_map', file: 'assets/audio/bgm_map.mp3', type: 'bgm', volume: 0.30, title: 'Map theme' },
-  { key: 'bgm_quiz', file: 'assets/audio/bgm_quiz.mp3', type: 'bgm', volume: 0.30, title: 'Quiz theme' },
-  { key: 'bgm_forest', file: 'assets/audio/bgm_forest.mp3', type: 'bgm', volume: 0.30, loop: true, title: 'Mysterious Forest Sounds' },
-  { key: 'bgm_palace', file: 'assets/audio/bgm_palace.mp3', type: 'bgm', volume: 0.30, title: 'Palace theme' },
-  { key: 'amb_market', file: 'assets/audio/amb_market.mp3', type: 'amb', volume: 0.35, title: 'Market ambience' },
-  { key: 'amb_harbor', file: 'assets/audio/amb_harbor.mp3', type: 'amb', volume: 0.35, title: 'Harbor ambience' },
-  { key: 'amb_forest', file: 'assets/audio/amb_forest.mp3', type: 'amb', volume: 0.35, loop: true, title: 'Mysterious Forest Sounds' },
-  { key: 'sfx_click', file: 'assets/audio/sfx_click.mp3', type: 'sfx', volume: 0.50, title: 'Button click' },
-  { key: 'sfx_correct', file: 'assets/audio/sfx_correct.mp3', type: 'sfx', volume: 0.60, title: 'Correct answer' },
-  { key: 'sfx_wrong', file: 'assets/audio/sfx_wrong.mp3', type: 'sfx', volume: 0.25, title: 'Incorrect answer' },
-  { key: 'sfx_coin', file: 'assets/audio/sfx_coin.mp3', type: 'sfx', volume: 0.60, title: 'Coin reward' },
-  { key: 'sfx_buy', file: 'assets/audio/sfx_buy.mp3', type: 'sfx', volume: 0.60, title: 'Purchase' },
-  { key: 'sfx_blip', file: 'assets/audio/sfx_blip.mp3', type: 'sfx', volume: 0.25, title: 'Dialogue blip' },
-  { key: 'serunai_song', file: 'assets/audio/serunai.mp3', type: 'sfx', volume: 0.65, title: 'Serunai' },
-  { key: 'jingle_win', file: 'assets/audio/jingle_win.mp3', type: 'jingle', volume: 0.70, title: 'Victory jingle' },
-  { key: 'jingle_lose', file: 'assets/audio/jingle_lose.mp3', type: 'jingle', volume: 0.70, title: 'Game over jingle' }
+  { key: 'bgm_menu', file: 'assets/sound/Warisan Gamelan Melayu - Lambang SariTurun Gambang - WarisanNusantara.mp3', type: 'bgm', volume: 0.30, title: 'Warisan Gamelan Melayu' },
+  { key: 'bgm_palace', file: 'assets/sound/Royal Court Music & Dance of Thailand, 2021 presentation - Anant Narkkong.mp3', type: 'bgm', volume: 0.30, title: 'Royal Court Music & Dance of Thailand' },
+  { key: 'amb_market', file: 'assets/sound/EFEK SUARA SUASANA PASAR  TRADISIONAL MARKET SOUND EFFECT - Kumpulan Sound Effect.mp3', type: 'amb', volume: 0.35, title: 'Traditional market ambience' },
+  { key: 'amb_harbor', file: 'assets/sound/Ocean - Suara ombak laut di atas kapal - MAMANG CLIPER.mp3', type: 'amb', volume: 0.35, title: 'Ocean ambience' },
+  { key: 'amb_forest', file: 'assets/sound/Mysterious Forest Sounds Fantasy Nature Ambience - The Guild of Ambience.mp3', type: 'amb', volume: 0.35, loop: true, title: 'Mysterious Forest Sounds' },
+  { key: 'sfx_click', file: 'assets/sound/Free Button Click Sound Effect  Crisp UI Click SFX for Games - Game Audio.mp3', type: 'sfx', volume: 0.50, title: 'Button click' },
+  { key: 'sfx_correct', file: 'assets/sound/Correct Ding - Sound effect (HD) - HighQualitySFX.mp3', type: 'sfx', volume: 0.60, title: 'Correct answer' },
+  { key: 'sfx_wrong', file: 'assets/sound/EXTREMELY LOUD INCORRECT BUZZER - EverGrown.mp3', type: 'sfx', volume: 0.25, title: 'Incorrect answer' },
+  { key: 'sfx_coin', file: 'assets/sound/level up coin sound effect - ff FUn.mp3', type: 'sfx', volume: 0.60, title: 'Coin reward' },
+  { key: 'sfx_buy', file: 'assets/sound/Cha-Ching Sound Effect - Royalty Free Sounds.mp3', type: 'sfx', volume: 0.60, title: 'Purchase' },
+  { key: 'sfx_blip', file: 'assets/sound/Text blip sound effect - JFLHV.mp3', type: 'sfx', volume: 0.25, title: 'Dialogue blip' },
+  { key: 'serunai_song', file: 'assets/sound/serunai.mp3.mp3', type: 'sfx', volume: 0.65, title: 'Serunai' },
+  { key: 'jingle_win', file: 'assets/sound/Final Fantasy Victory Fanfare - Sound Effect [HQ] - AudioFX.mp3', type: 'jingle', volume: 0.70, title: 'Victory fanfare' },
+  { key: 'jingle_lose', file: 'assets/sound/Sad Game Over Sound Effect - Sound Effect Land.mp3', type: 'jingle', volume: 0.70, title: 'Game over jingle' }
 ];
 
 const byKey = new Map(AUDIO_FILES.map(track => [track.key, track]));
-let didWarnMissing = false;
 const states = new WeakMap();
+const warnedAudio = new Set();
 
 function stateFor(scene) {
   let state = states.get(scene);
@@ -39,15 +36,23 @@ export function loadAudio(scene) {
   const failed = new Set();
   const requested = new Set(AUDIO_FILES.map(track => track.key));
   scene.load.on('loaderror', file => {
-    if (requested.has(file?.key)) failed.add(file.key);
-  });
-  scene.load.once('complete', () => {
-    if (failed.size && !didWarnMissing) {
-      didWarnMissing = true;
-      console.warn(`Some optional game audio files could not be loaded and will be skipped: ${[...failed].join(', ')}`);
+    if (!requested.has(file?.key)) return;
+    failed.add(file.key);
+    const warningKey = file.url || file.key;
+    if (!warnedAudio.has(warningKey)) {
+      warnedAudio.add(warningKey);
+      console.warn('Audio failed to load:', file.key, file.url);
     }
   });
+  scene.load.once('complete', () => {
+    if (new URLSearchParams(window.location.search).get('debug') === '1')
+      console.info(`audio loaded: ${AUDIO_FILES.length - failed.size}/${AUDIO_FILES.length}`);
+    // Start the music for whichever screen is active when background loading ends.
+    if (Number.isFinite(scene.screen)) audioForScreen(scene, scene.screen);
+  });
   AUDIO_FILES.forEach(({ key, file }) => scene.load.audio(key, file));
+  // loadAudio now runs after the opening screen is drawn, so explicitly start this batch.
+  scene.load.start();
 }
 
 function isMuted(scene) { return !!scene.muted || !!scene.sound?.mute; }
@@ -200,7 +205,7 @@ export function audioForScreen(scene, screen) {
   if(state.currentScreen!==screen){state.currentScreen=screen;if(![18,31].includes(screen))state.lastJingleScreen=null;}
   const leavingTokWakGarden=previousScreen===21&&screen!==21;
   const ambience = screen === 20 ? 'amb_market' : [22, 23, 24].includes(screen) ? 'amb_harbor' : screen===21 ? 'amb_forest' : null;
-  const bgm = [1,2,3,4,5,6,7,8,9,10,11,31].includes(screen) ? 'bgm_menu'
+  let bgm = [1,2,3,4,5,6,7,8,9,10,11,31].includes(screen) ? 'bgm_menu'
     : [12,13,16,19,20,22,23,24].includes(screen) ? 'bgm_map'
     : [17,21,27].includes(screen) ? 'bgm_quiz'
     : [14,15,25,26,28,29,30].includes(screen) ? 'bgm_palace' : null;
@@ -211,6 +216,15 @@ export function audioForScreen(scene, screen) {
     return;
   }
   playAmbience(scene, ambience, { fade: leavingTokWakGarden ? 800 : 300 });
-  if (bgm) playBgm(scene, bgm);
+  let volume;
+  if (['bgm_map', 'bgm_quiz'].includes(bgm) && !hasTrack(scene, bgm) && hasTrack(scene, 'bgm_menu')) {
+    const missingFile=byKey.get(bgm)?.file||bgm;
+    if (!warnedAudio.has(missingFile)) {
+      warnedAudio.add(missingFile);
+      console.warn('Audio failed to load:', bgm, missingFile, 'Using bgm_menu at reduced volume.');
+    }
+    bgm = 'bgm_menu'; volume = 0.18;
+  }
+  if (bgm) playBgm(scene, bgm, { volume });
   else playBgm(scene, null);
 }
