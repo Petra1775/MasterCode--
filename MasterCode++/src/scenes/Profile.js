@@ -120,6 +120,7 @@ export function drawGuide(scene) {
         shortcuts.append(element('span', 'cm-key', `${key}: ${action}`));
     });
     panel.body.append(shortcuts);
+    panel.body.append(element('p', 'cm-shortcut-hint', 'Esc leaves fullscreen first; press Esc again to return to the menu.'));
 }
 
 export function drawProfile(scene) {

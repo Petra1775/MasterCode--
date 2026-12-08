@@ -5,6 +5,7 @@ Audio is loaded from `assets/sound/`. Confirm each source URL and licence before
 | Game key | File name | Creator/channel | Source URL | Licence |
 |---|---|---|---|---|
 | `bgm_menu` | `Warisan Gamelan Melayu - Lambang SariTurun Gambang - WarisanNusantara.mp3` | WarisanNusantara | TODO | TODO |
+| `bgm_diraja` | `Gendang Besar Diraja Kelantan Istiadat Pertabalan YDPA-15 (2017) - Calaf.mp3` | Calaf | TODO | TODO |
 | `bgm_map`, `bgm_quiz` | Fallback to `bgm_menu` at 0.18 volume; no separate matching files are present. | — | — | — |
 | `amb_forest` | `Mysterious Forest Sounds Fantasy Nature Ambience - The Guild of Ambience.mp3` | The Guild of Ambience | TODO | TODO |
 | `bgm_palace` | `Royal Court Music & Dance of Thailand, 2021 presentation - Anant Narkkong.mp3` | Anant Narkkong | TODO | TODO |

@@ -75,7 +75,13 @@ export class Start extends Phaser.Scene {
     this.input.keyboard.on('keydown-E',this.handleInteractKey,this);
     this.input.keyboard.on('keydown-HOME',()=>{if(!this.isTextEntryFocused())this.show(3);});
     // Escape leaves the active adventure and returns the player to the main menu.
-    this.input.keyboard.on('keydown-ESC',()=>{if(!this.isTextEntryFocused()&&this.screen!==3)this.show(3);});
+    this.lastFullscreenChange=0;
+    this.fullscreenChangeHandler=()=>{this.lastFullscreenChange=Date.now();};
+    document.addEventListener('fullscreenchange',this.fullscreenChangeHandler);
+    this.input.keyboard.on('keydown-ESC',()=>{
+      const changedRecently=Date.now()-(this.lastFullscreenChange||0)<600;
+      if(!this.isTextEntryFocused()&&this.screen!==3&&!document.fullscreenElement&&!changedRecently)this.show(3);
+    });
     this.input.keyboard.on('keydown-P',()=>{if(!this.isTextEntryFocused())this.openProgress();});
     this.input.keyboard.on('keydown-C',()=>{if(!this.isTextEntryFocused())this.openMission();});
     this.input.keyboard.on('keydown-ENTER',()=>{if(this.dialogOpen)this.advanceDialogue();});

@@ -51,7 +51,7 @@
   <div id="game-shell" hidden>
     <div id="game-backdrop" aria-hidden="true"></div>
     <div id="game-container"></div>
-    <button id="fullscreen-toggle" type="button" aria-label="Enter fullscreen">⛶</button>
+    <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" title="Fullscreen" tabindex="-1">⛶</button>
     <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Loading your adventure…</span></div>
   </div>
   <div id="rotate-prompt" role="status"><div><span aria-hidden="true">↻</span><h2>Rotate your phone to landscape mode</h2><p>Turn your phone sideways to play.</p></div></div>
@@ -62,6 +62,16 @@
     const loading=document.querySelector('#loading');
     window.codeMasterExitToLanding=()=>{document.querySelector('.auth-overlay')?.remove();shell.hidden=true;landing.hidden=false;};
     const fullscreen=document.querySelector('#fullscreen-toggle');
+    fullscreen.addEventListener('mousedown',event=>event.preventDefault());
+    ['keydown','keyup'].forEach(type=>fullscreen.addEventListener(type,event=>{
+      if(event.key==='Enter'||event.key===' ')event.preventDefault();
+    }));
+    const focusGameCanvas=()=>{
+      const canvas=shell.querySelector('canvas');
+      if(!canvas)return;
+      canvas.tabIndex=0;
+      canvas.focus({preventScroll:true});
+    };
     let launched=false;
     if(localStorage.getItem('codemasterPlayed')==='yes')startButton.textContent='Continue Playing';
     if(!document.fullscreenEnabled)fullscreen.hidden=true;
@@ -78,7 +88,16 @@
       }catch(error){loading.innerHTML='<span>Could not start the game. Refresh and try again.</span>';console.error(error);launched=false;startButton.disabled=false;return;}
       loading.hidden=true;startButton.disabled=false;
     });
-    fullscreen.addEventListener('click',async()=>{if(!document.fullscreenElement)await shell.requestFullscreen?.();else await document.exitFullscreen?.();});
+    fullscreen.addEventListener('click',async event=>{
+      event.preventDefault();
+      fullscreen.blur();
+      try{
+        if(!document.fullscreenElement)await shell.requestFullscreen?.();
+        else await document.exitFullscreen?.();
+      }catch(error){console.warn('Fullscreen could not be changed:',error);}
+      fullscreen.blur();
+      requestAnimationFrame(focusGameCanvas);
+    });
   </script>
 </body>
 </html>
