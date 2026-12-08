@@ -434,12 +434,13 @@ export class Start extends Phaser.Scene {
             <button type="button" role="tab" aria-selected="${signup}" class="${signup?'is-active':''}" data-tab="signup">Create account</button>
           </div>
           <form class="auth-form" novalidate>
-            ${signup?`<div class="auth-field-group" data-group="name"><label for="auth-name">Username</label><input id="auth-name" name="username" type="text" autocomplete="username" required minlength="1" aria-describedby="auth-name-error"><span class="auth-error" id="auth-name-error" role="alert"></span></div>`:''}
+            ${signup?`<div class="auth-field-group" data-group="username"><label for="auth-name">Username</label><input id="auth-name" name="username" type="text" autocomplete="nickname" required minlength="2" maxlength="24" aria-describedby="auth-name-error"><span class="auth-error" id="auth-name-error" role="alert"></span></div>`:''}
             <div class="auth-field-group" data-group="email"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="email" required aria-describedby="auth-email-error"><span class="auth-error" id="auth-email-error" role="alert"></span></div>
             <div class="auth-field-group" data-group="password"><label for="auth-password">Password</label><div class="auth-password-wrap"><input id="auth-password" name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" required aria-describedby="auth-password-error${signup?' auth-strength-hint':''}"><button class="auth-eye" type="button" aria-label="Show password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-password-error" role="alert"></span>${signup?'<div class="auth-strength" aria-hidden="true"><span></span></div><p class="auth-strength-hint" id="auth-strength-hint">At least 8 characters</p>':''}</div>
             ${signup?`<div class="auth-field-group" data-group="confirm"><label for="auth-confirm">Confirm password</label><div class="auth-password-wrap"><input id="auth-confirm" name="confirmPassword" type="password" autocomplete="new-password" required aria-describedby="auth-confirm-error"><button class="auth-eye" type="button" aria-label="Show confirm password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-confirm-error" role="alert"></span></div>`:''}
             ${!signup?'<button class="auth-forgot" type="button">Forgot password?</button>':''}
             <button class="auth-submit" type="submit"><span class="auth-spinner" aria-hidden="true"></span><span class="auth-submit-label">${signup?'Create account':'Log in'}</span></button>
+            <div class="auth-validation-summary" role="status" aria-live="polite"></div>
             <div class="auth-status" role="status" aria-live="polite"></div>
           </form>
           <div class="auth-divider"><span>or</span></div>
@@ -453,22 +454,43 @@ export class Start extends Phaser.Scene {
     overlay.addEventListener('keyup',event=>event.stopPropagation(),true);
     const panel=overlay.querySelector('.auth-panel'),form=overlay.querySelector('form');
     const email=form.elements.email,password=form.elements.password;
-    const status=overlay.querySelector('.auth-status'),submit=overlay.querySelector('.auth-submit'),submitLabel=overlay.querySelector('.auth-submit-label');
-    const setError=(name,message)=>{const group=overlay.querySelector(`[data-group="${name}"]`);if(!group)return;const field=group.querySelector('input');field.setAttribute('aria-invalid',message?'true':'false');group.querySelector('.auth-error').textContent=message||'';group.classList.toggle('has-error',!!message);};
-    const checkField=(name)=>{
-      const value=form.elements[name]?.value.trim()||'';let message='';
-      if(name==='name'&&!value)message='Enter the required information.';
-      if(name==='email'){if(!value)message='Enter the required information.';else if(email.validity.typeMismatch)message='Enter a valid email address.';}
-      if(name==='password'){if(!password.value)message='Enter the required information.';else if(signup&&password.value.length<8)message='Use a password with at least 8 characters.';}
-      if(name==='confirm'){if(!form.elements.confirmPassword.value)message='Enter the required information.';else if(form.elements.confirmPassword.value!==password.value)message='Passwords do not match.';}
-      setError(name,message);return !message;
+    const username=signup?form.elements.username:null,confirmPassword=signup?form.elements.confirmPassword:null;
+    const status=overlay.querySelector('.auth-status'),summary=overlay.querySelector('.auth-validation-summary');
+    const submit=overlay.querySelector('.auth-submit'),submitLabel=overlay.querySelector('.auth-submit-label');
+    const setError=(name,message)=>{
+      const group=overlay.querySelector(`[data-group="${name}"]`);if(!group)return;
+      const field=group.querySelector('input'),error=group.querySelector('.auth-error');
+      if(message)field.setAttribute('aria-invalid','true');else field.removeAttribute('aria-invalid');
+      error.textContent=message||'';group.classList.toggle('has-error',!!message);
+    };
+    const checkField=name=>{
+      const field=form.elements[name];if(!field)return true;
+      const raw=field.value,value=(name==='username'||name==='email')?raw.trim():raw;let message='';
+      if(name==='username'){
+        if(!value)message='Enter a username.';
+        else if(value.length<2||value.length>24)message='Username must be 2–24 characters.';
+        else if(!/^[A-Za-z0-9 ._-]+$/.test(value))message='Use letters, numbers, spaces, dots, underscores or hyphens.';
+      }
+      if(name==='email'){
+        if(!value)message='Enter your email address.';
+        else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))message='Enter a valid email address.';
+      }
+      if(name==='password'){
+        if(!raw)message=signup?'Use a password with at least 8 characters.':'Enter your password.';
+        else if(signup&&raw.length<8)message='Use a password with at least 8 characters.';
+      }
+      if(name==='confirmPassword'&&(!raw||raw!==password.value))message='Passwords do not match.';
+      const groupName=name==='confirmPassword'?'confirm':name;
+      setError(groupName,message);return !message;
+    };
+    const updateSummary=()=>{
+      const invalid=!!overlay.querySelector('.auth-field-group input[aria-invalid="true"]');
+      summary.textContent=invalid?'Please check the highlighted fields.':'';
+      summary.classList.toggle('is-error',invalid);
     };
     const validate=()=>{
-      let valid=true;
-      if(signup)valid=checkField('name')&&valid;
-      valid=checkField('email')&&valid;valid=checkField('password')&&valid;
-      if(signup)valid=checkField('confirm')&&valid;
-      return valid;
+      const names=signup?['username','email','password','confirmPassword']:['email','password'];
+      const valid=names.map(checkField).every(Boolean);updateSummary();return valid;
     };
     overlay.querySelector('[data-tab="login"]').addEventListener('click',()=>{if(signup)this.show(2);});
     overlay.querySelector('[data-tab="signup"]').addEventListener('click',()=>{if(!signup)this.show(1);});
@@ -478,12 +500,22 @@ export class Start extends Phaser.Scene {
       const input=button.parentElement.querySelector('input'),visible=input.type==='password';input.type=visible?'text':'password';
       button.setAttribute('aria-pressed',String(visible));button.setAttribute('aria-label',`${visible?'Hide':'Show'} ${input.id==='auth-confirm'?'confirm password':'password'}`);button.textContent=visible?'Hide':'Show';input.focus();
     }));
-    overlay.querySelectorAll('.auth-field-group input').forEach(input=>input.addEventListener('blur',()=>checkField(input.name==='username'?'name':input.name==='confirmPassword'?'confirm':input.name)));
+    overlay.querySelectorAll('.auth-field-group input').forEach(input=>{
+      const edited=()=>{
+        const errorGroup=input.name==='confirmPassword'?'confirm':input.name;
+        setError(errorGroup,'');
+        // A changed password can invalidate the confirmation even before it blurs.
+        if(signup&&input.name==='password'&&confirmPassword.value)checkField('confirmPassword');
+        updateSummary();
+      };
+      input.addEventListener('input',edited);
+      input.addEventListener('change',edited);
+      input.addEventListener('blur',()=>{checkField(input.name);updateSummary();});
+    });
     if(signup){
       password.addEventListener('input',()=>{
         const value=password.value,score=(value.length>=8?1:0)+(/[A-Za-z]/.test(value)&&/\d/.test(value)?1:0)+(/[^A-Za-z0-9]/.test(value)?1:0);
         const meter=overlay.querySelector('.auth-strength');meter.dataset.level=value?score<2?'weak':score<3?'okay':'strong':'';
-        if(form.elements.confirmPassword.value)setError('confirm',form.elements.confirmPassword.value===value?'':'Passwords do not match.');
       });
     }
     overlay.querySelector('.auth-forgot')?.addEventListener('click',async()=>{
@@ -494,15 +526,23 @@ export class Start extends Phaser.Scene {
     });
     form.addEventListener('submit',async event=>{
       event.preventDefault();status.classList.remove('is-error','is-success');status.textContent='';
-      if(!validate()){status.classList.add('is-error');status.textContent='Please check the highlighted fields.';overlay.querySelector('[aria-invalid="true"]')?.focus();return;}
+      // Read current DOM values here so browser autofill is captured even without input events.
+      const usernameValue=signup?username.value.trim():'';
+      const emailValue=email.value.trim();
+      const passwordValue=password.value;
+      const confirmValue=signup?confirmPassword.value:'';
+      if(new URLSearchParams(window.location.search).get('debug')==='1'){
+        console.log('Auth submit fields:',{names:Array.from(form.elements).filter(field=>field.name).map(field=>field.name),lengths:{username:usernameValue.length,email:emailValue.length,password:passwordValue.length,confirmPassword:confirmValue.length}});
+      }
+      if(!validate()){overlay.querySelector('[aria-invalid="true"]')?.focus();return;}
       submit.disabled=true;panel.classList.add('is-loading');submitLabel.textContent='Connecting to your account...';status.textContent='Connecting to your account...';
       try{
-        const name=signup?form.elements.username.value.trim():'';
-        if(signup)await signUp(email.value.trim(),password.value,name);else await signIn(email.value.trim(),password.value);
+        const name=usernameValue;
+        if(signup)await signUp(emailValue,passwordValue,name);else await signIn(emailValue,passwordValue);
         this.authenticatedUser=await currentUser();
         if(!this.authenticatedUser){status.classList.add('is-success');status.textContent='Account created. Confirm your email, then log in to save progress.';return;}
         localStorage.setItem('codemasterAuthReturning','yes');
-        const cloudProgress=await loadProgress();this.progress={...defaults(),...cloudProgress,username:signup?name:(cloudProgress.username||name||'Adventurer'),email:email.value.trim()};
+        const cloudProgress=await loadProgress();this.progress={...defaults(),...cloudProgress,username:signup?name:(cloudProgress.username||name||'Adventurer'),email:emailValue};
         if(localStorage.getItem('codemasterMuted')===null){this.muted=!!this.progress.muted;this.sound.mute=this.muted;}
         if(!Array.isArray(this.progress.inventory))this.progress.inventory=[];
         if(!this.progress.inventory.includes('Serunai'))this.progress.inventory.unshift('Serunai');
