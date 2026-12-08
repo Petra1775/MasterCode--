@@ -70,10 +70,11 @@ export class Start extends Phaser.Scene {
     }
     this.keys=this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,E,SPACE,HOME,P,C');
     this.cursors=this.input.keyboard.createCursorKeys();
+    this.installKeyboardFocusGuard();
     // Bind E directly so map interactions do not depend on polling timing.
     this.input.keyboard.off('keydown-E',this.handleInteractKey,this);
     this.input.keyboard.on('keydown-E',this.handleInteractKey,this);
-    this.input.keyboard.on('keydown-HOME',()=>{if(!this.isTextEntryFocused())this.show(3);});
+    this.input.keyboard.on('keydown-HOME',()=>{if(!this.isGameInputBlocked())this.show(3);});
     // Escape leaves the active adventure and returns the player to the main menu.
     this.lastFullscreenChange=0;
     this.fullscreenChangeHandler=()=>{
@@ -88,11 +89,11 @@ export class Start extends Phaser.Scene {
     document.addEventListener('fullscreenchange',this.fullscreenChangeHandler);
     this.input.keyboard.on('keydown-ESC',()=>{
       const changedRecently=Date.now()-(this.lastFullscreenChange||0)<600;
-      if(!this.isTextEntryFocused()&&this.screen!==3&&!document.fullscreenElement&&!changedRecently)this.show(3);
+      if(!this.isGameInputBlocked()&&this.screen!==3&&!document.fullscreenElement&&!changedRecently)this.show(3);
     });
-    this.input.keyboard.on('keydown-P',()=>{if(!this.isTextEntryFocused())this.openProgress();});
-    this.input.keyboard.on('keydown-C',()=>{if(!this.isTextEntryFocused())this.openMission();});
-    this.input.keyboard.on('keydown-ENTER',()=>{if(this.dialogOpen)this.advanceDialogue();});
+    this.input.keyboard.on('keydown-P',()=>{if(!this.isGameInputBlocked())this.openProgress();});
+    this.input.keyboard.on('keydown-C',()=>{if(!this.isGameInputBlocked())this.openMission();});
+    this.input.keyboard.on('keydown-ENTER',()=>{if(!this.isGameInputBlocked()&&this.dialogOpen)this.advanceDialogue();});
     this.save();
     if (document.fonts?.load) { await Promise.allSettled([document.fonts.load('700 24px Nunito'), document.fonts.load('700 30px Cinzel')]); }
     this.show(localStorage.getItem('codemasterAuthReturning')==='yes'||localStorage.getItem('codemasterPlayed')==='yes'?2:1,false);
@@ -101,6 +102,7 @@ export class Start extends Phaser.Scene {
     loadAudio(this);
   }
   update(_t,delta){
+    if(this.isGameInputBlocked()){this.touchDirections={};return;}
     if(!this.move||!this.actor||this.dialogOpen)return;
     const v=.22*delta;let dx=0,dy=0;
     if(this.cursors.left.isDown)dx-=v;
@@ -132,6 +134,28 @@ export class Start extends Phaser.Scene {
   save(syncCloud=true){if(!this.authenticatedUser)return;saveProgress(this.progress,{syncCloud}).catch(error=>console.warn('Progress sync failed.',error));}
   // Let letters and symbols go into account fields instead of triggering game shortcuts.
   isTextEntryFocused(){const active=document.activeElement;return !!active&&(active.matches?.('input,textarea,select,[contenteditable="true"]')||this.domForm?.node?.contains(active));}
+  isGameInputBlocked(){return this.isTextEntryFocused()||!!this.domForm?.node?.isConnected||!!this.dialogOpen;}
+  installKeyboardFocusGuard(){
+    const selector='input,textarea,select,[contenteditable="true"]';
+    const isTextField=element=>!!element?.matches?.(selector);
+    const keyboard=this.input.keyboard;
+    const suspend=()=>{keyboard.enabled=false;keyboard.disableGlobalCapture();};
+    const resume=()=>{keyboard.enabled=true;keyboard.enableGlobalCapture();keyboard.resetKeys();};
+    this.keyboardFocusIn=event=>{if(isTextField(event.target))suspend();};
+    this.keyboardFocusOut=event=>{
+      if(isTextField(event.relatedTarget))return;
+      queueMicrotask(()=>{if(isTextField(document.activeElement))suspend();else resume();});
+    };
+    this.keyboardFocusCleanup=()=>{
+      document.removeEventListener('focusin',this.keyboardFocusIn,true);
+      document.removeEventListener('focusout',this.keyboardFocusOut,true);
+      resume();
+    };
+    document.addEventListener('focusin',this.keyboardFocusIn,true);
+    document.addEventListener('focusout',this.keyboardFocusOut,true);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN,this.keyboardFocusCleanup);
+    if(isTextField(document.activeElement))suspend();
+  }
   // Record the current scene and player position before opening the Progress screen.
   openProgress(){if(this.screen===4)return;this.progressReturn={screen:this.screen,position:this.actor?{x:this.actor.x,y:this.actor.y}:null};this.show(4);}
   openMission(){if(this.screen===15)return;this.missionReturn={screen:this.screen,position:this.actor?{x:this.actor.x,y:this.actor.y}:null};this.show(15);}
@@ -168,7 +192,7 @@ export class Start extends Phaser.Scene {
     if(remember&&n!==this.screen)this.history.push(this.screen);
     this.screen=Phaser.Math.Clamp(n,1,NAMES.length);
     if(rememberScreen(this.progress,this.screen))this.save();
-    this.domForm?.destroy();this.domForm=null;this.timer?.remove();this.timer=null;this.challengeTimer?.remove();this.challengeTimer=null;this.mapArrivalTimer?.remove();this.mapArrivalTimer=null;
+    this.domForm?.destroy();this.domForm=null;this.syncKeyboardAfterDomClose?.();this.timer?.remove();this.timer=null;this.challengeTimer?.remove();this.challengeTimer=null;this.mapArrivalTimer?.remove();this.mapArrivalTimer=null;
     this.ui.removeAll(true);this.ui=this.add.container(0,0);this.muteIcon=null;this.muteButton=null;this.muteBackground=null;this.move=null;this.actor=null;this.dialogOpen=false;this.domForm=null;
     this.bg.setFillStyle(this.screen===18?0x351d27:[12,13,14,20,26,30].includes(this.screen)?0x69492f:[16,17,19,21,22,23,24,25].includes(this.screen)?0x568451:0x27443e);
     const s=this.screen;this.drawScreenBackground(s);
@@ -231,8 +255,8 @@ export class Start extends Phaser.Scene {
     if(this.screen>=12&&this.screen<=30)this.createSoundToggle();
     if(this.screen>=12&&this.screen<=30){
       const objective=this.objectiveForScreen();
-      this.rounded(555,28,390,42,0x182b36,0xc9a95f);
-      this.text(555,28,objective,16,'#fff2cf',{fontStyle:'bold',align:'center',wordWrap:{width:360}}).setOrigin(.5);
+      this.rounded(555,34,390,60,0x182b36,0xc9a95f);
+      this.text(555,34,objective,14,'#fff2cf',{fontStyle:'bold',align:'center',wordWrap:{width:360},lineSpacing:2}).setOrigin(.5);
     }
   }
   drawHudCounters(){
@@ -452,6 +476,7 @@ export class Start extends Phaser.Scene {
     // Keep keyboard events from activating Phaser shortcuts while typing in the form.
     overlay.addEventListener('keydown',event=>event.stopPropagation(),true);
     overlay.addEventListener('keyup',event=>event.stopPropagation(),true);
+    overlay.addEventListener('keypress',event=>event.stopPropagation(),true);
     const panel=overlay.querySelector('.auth-panel'),form=overlay.querySelector('form');
     const email=form.elements.email,password=form.elements.password;
     const username=signup?form.elements.username:null,confirmPassword=signup?form.elements.confirmPassword:null;
@@ -602,14 +627,14 @@ export class Start extends Phaser.Scene {
     directions.forEach(({name,x,y,dx,dy})=>{
       const circle=this.add.circle(x,y,24,0x142433,.78).setStrokeStyle(3,0xe0c981,.95).setInteractive({useHandCursor:true});
       const label=this.add.text(x,y,name,{fontFamily:GAME_FONT,fontSize:'27px',fontStyle:'bold',color:'#fff3d3'}).setOrigin(.5);
-      circle.on('pointerdown',pointer=>{pointer.event?.stopPropagation?.();this.touchDirections[pointer.id]={x:dx,y:dy};circle.setFillStyle(0x8c6535,.95);});
+      circle.on('pointerdown',pointer=>{pointer.event?.stopPropagation?.();if(this.isGameInputBlocked())return;this.touchDirections[pointer.id]={x:dx,y:dy};circle.setFillStyle(0x8c6535,.95);});
       const release=pointer=>{if(pointer)delete this.touchDirections[pointer.id];else this.touchDirections={};circle.setFillStyle(0x142433,.78);};
       circle.on('pointerup',release);circle.on('pointerout',release);
       pad.add([circle,label]);
     });
   }
   // Interact only when the player is close to the selected destination.
-  handleInteractKey(){if(!this.isTextEntryFocused()&&this.move&&this.actor&&!this.dialogOpen&&Phaser.Math.Distance.Between(this.actor.x,this.actor.y,this.move.x,this.move.y)<115)this.interact();}
+  handleInteractKey(){if(!this.isGameInputBlocked()&&this.move&&this.actor&&Phaser.Math.Distance.Between(this.actor.x,this.actor.y,this.move.x,this.move.y)<115)this.interact();}
   interact(){if(!this.move)return;const action=this.move.next;if(typeof action==='function')action();else if(Number.isInteger(action))this.show(action);}
 
   complete(k){
