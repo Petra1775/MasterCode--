@@ -6,7 +6,7 @@ import { finishAchievement, drawBadge } from './achievement.js';
 import { challenge } from './coding_challenge.js';
 import { continueGame as resumeSavedGame, hasSavedGame, rememberScreen } from './continue.js';
 import { AUDIO_FILES, audioForScreen, duck, loadAudio, playSfx, unduck } from '../audio.js';
-import { element, iconSvg, openPanel, panelButton } from '../ui/overlay.js';
+import { element, getOverlayRoot, iconSvg, openPanel, panelButton } from '../ui/overlay.js';
 
 const NAMES = ['Create account','Login','Home','Progress','Guide','Profile','Pointer notes: basics','Pointer notes: memory','Pointer notes: operators','Pointer notes: example','Pointer notes: mistakes','Your room','Village request','Jelasin Palace','Main mission','Kota Jelasin','Pak Yong quiz','Game over','Village shop','Inside shop','Tok Wak quiz','Harbor','Island route','Harbor Ayutthaya','Capital','King Narai','Pointer challenge','King Narai faints','Cucuk Sanggul','Princess Saadong','Congratulations'];
 const NEXT = {3:12,12:13,13:14,14:15,15:16,16:17,17:19,19:20,20:21,21:22,22:23,23:24,24:25,25:26,26:27,27:28,28:29,29:30,30:31,31:3};
@@ -76,7 +76,15 @@ export class Start extends Phaser.Scene {
     this.input.keyboard.on('keydown-HOME',()=>{if(!this.isTextEntryFocused())this.show(3);});
     // Escape leaves the active adventure and returns the player to the main menu.
     this.lastFullscreenChange=0;
-    this.fullscreenChangeHandler=()=>{this.lastFullscreenChange=Date.now();};
+    this.fullscreenChangeHandler=()=>{
+      this.lastFullscreenChange=Date.now();
+      this.scale.refresh();
+      if(new URLSearchParams(window.location.search).get('debug')==='1'){
+        const root=getOverlayRoot();
+        const fullscreen=document.fullscreenElement;
+        console.log(`overlay root: ${root.id}, fullscreen element: ${fullscreen?.id||fullscreen?.tagName?.toLowerCase()||'none'}`);
+      }
+    };
     document.addEventListener('fullscreenchange',this.fullscreenChangeHandler);
     this.input.keyboard.on('keydown-ESC',()=>{
       const changedRecently=Date.now()-(this.lastFullscreenChange||0)<600;
@@ -439,7 +447,7 @@ export class Start extends Phaser.Scene {
           <p class="auth-guest-note">Guest progress is saved only on this device.</p>
         </div>
       </section>`;
-    document.body.append(overlay);
+    getOverlayRoot().append(overlay);
     // Keep keyboard events from activating Phaser shortcuts while typing in the form.
     overlay.addEventListener('keydown',event=>event.stopPropagation(),true);
     overlay.addEventListener('keyup',event=>event.stopPropagation(),true);

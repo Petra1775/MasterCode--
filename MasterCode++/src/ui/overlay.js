@@ -7,6 +7,13 @@ export function element(tag, className = '', text = '') {
   return node;
 }
 
+// Resolve the shared overlay mount so panels remain inside the fullscreen element.
+export function getOverlayRoot() {
+  const root = document.getElementById('ui-root');
+  if (!root) throw new Error('Missing #ui-root overlay mount inside #game-container.');
+  return root;
+}
+
 export function panelButton(label, action, variant = 'secondary') {
   const button = element('button', `cm-button cm-button--${variant}`, label);
   button.type = 'button';
@@ -46,13 +53,18 @@ export function openPanel(scene, { title, subtitle = '', onClose, closeLabel = '
   if (subtitle) header.append(element('p', 'cm-panel__subtitle', subtitle));
   const body = element('div', 'cm-panel__body');
   const footer = element('footer', 'cm-panel__footer');
-  panel.append(header, body, footer); root.append(panel); document.body.append(root);
+  panel.append(header, body, footer); root.append(panel); getOverlayRoot().append(root);
 
   let closed = false;
   let notifyClose = false;
   const stopGameKeys = event => {
     event.stopPropagation();
-    if (event.key === 'Escape') { event.preventDefault(); notifyClose = true; close(); }
+    if (event.key === 'Escape') {
+      // Let the browser leave fullscreen first; a later Escape closes this panel.
+      const fullscreenExitGuard = !!document.fullscreenElement;
+      if (fullscreenExitGuard) return;
+      event.preventDefault(); notifyClose = true; close();
+    }
   };
   const stopGameKeyup = event => event.stopPropagation();
   root.addEventListener('keydown', stopGameKeys, true);

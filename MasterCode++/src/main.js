@@ -12,7 +12,11 @@ const config = {
     pixelArt: false,
     dom: { createContainer: true },
     scene: [Start, Game],
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }
+    scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+        fullscreenTarget: document.getElementById('game-container')
+    }
 };
 
 new Phaser.Game(config);

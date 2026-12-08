@@ -50,9 +50,11 @@
   </main>
   <div id="game-shell" hidden>
     <div id="game-backdrop" aria-hidden="true"></div>
-    <div id="game-container"></div>
-    <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" title="Fullscreen" tabindex="-1">⛶</button>
-    <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Loading your adventure…</span></div>
+    <div id="game-container">
+      <div id="ui-root"></div>
+      <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" title="Fullscreen" tabindex="-1">⛶</button>
+      <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Loading your adventure…</span></div>
+    </div>
   </div>
   <div id="rotate-prompt" role="status"><div><span aria-hidden="true">↻</span><h2>Rotate your phone to landscape mode</h2><p>Turn your phone sideways to play.</p></div></div>
   <script type="module">
@@ -60,7 +62,7 @@
     const landing=document.querySelector('#landing');
     const shell=document.querySelector('#game-shell');
     const loading=document.querySelector('#loading');
-    window.codeMasterExitToLanding=()=>{document.querySelector('.auth-overlay')?.remove();shell.hidden=true;landing.hidden=false;};
+    window.codeMasterExitToLanding=()=>{document.querySelector('#ui-root .auth-overlay')?.remove();shell.hidden=true;landing.hidden=false;};
     const fullscreen=document.querySelector('#fullscreen-toggle');
     fullscreen.addEventListener('mousedown',event=>event.preventDefault());
     ['keydown','keyup'].forEach(type=>fullscreen.addEventListener(type,event=>{
@@ -92,7 +94,7 @@
       event.preventDefault();
       fullscreen.blur();
       try{
-        if(!document.fullscreenElement)await shell.requestFullscreen?.();
+        if(!document.fullscreenElement)await document.querySelector('#game-container').requestFullscreen?.();
         else await document.exitFullscreen?.();
       }catch(error){console.warn('Fullscreen could not be changed:',error);}
       fullscreen.blur();
