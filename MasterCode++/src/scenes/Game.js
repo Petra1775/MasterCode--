@@ -1,4 +1,5 @@
 import { freshProgress, loadProgress, saveProgress } from '../progress.js';
+import { ITEMS, hasItem, normalizeInventory } from '../items.js';
 import { createTileWorld } from '../worlds/TileWorld.js';
 import { QUIZZES, startQuiz, finishQuiz } from './quiz1.js';
 import { startCodingChallenge, checkGameCode } from './coding_challenge.js';
@@ -13,6 +14,7 @@ export class Game extends Phaser.Scene {
     async create() {
         const savedProgress = this.initialProgress || await loadProgress();
         this.progress = { ...freshProgress(), ...(savedProgress || {}) };
+        normalizeInventory(this.progress);
         this.busy = false;
         this.makeWorld();
         this.makePlayer();
@@ -163,8 +165,8 @@ export class Game extends Phaser.Scene {
     async checkCode(source) { return checkGameCode.call(this, source); }
 
     async finishMission() {
-        const required = ['Kijang', 'Bunga Melur', 'Susuk Sanggul'];
-        const missing = required.filter((item) => !this.progress.inventory.includes(item));
+        const required = ['Kijang', 'Bunga Melur', 'Cucuk Sanggul'];
+        const missing = required.filter((item) => !hasItem(this.progress, item));
         if (missing.length) return this.message('Mission incomplete', `Puteri Saadong still needs: ${missing.join(', ')}.`);
         this.progress.gameComplete = true;
         this.progress.xp += 100;
@@ -189,7 +191,7 @@ export class Game extends Phaser.Scene {
     }
 
     showProgress() {
-        const items = this.progress.inventory.length ? this.progress.inventory.join('  ·  ') : 'No items yet';
+        const items = ITEMS.filter((item) => hasItem(this.progress, item)).map((item) => item.id).join('  ·  ') || 'No items yet';
         const done = [1, 2, 3].map((n) => `Level ${n}: ${this.progress.completed.includes(n) ? 'Complete' : 'Not complete'}`).join('\n');
         this.message('Progress and inventory', `Coins: ${this.progress.coins}     XP: ${this.progress.xp}\n${done}\n\nInventory: ${items}`);
     }

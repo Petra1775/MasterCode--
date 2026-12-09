@@ -40,6 +40,9 @@
 .cm-chip .cm-icon{width:15px;height:15px;flex-basis:15px}
 .cm-shortcut-hint{margin:10px 0 0;color:#594a3b;font-size:16px;line-height:1.45}
 .cm-button:disabled{opacity:.48;cursor:not-allowed;transform:none;box-shadow:none}
+/* Empty panels do not reserve a footer band; long Progress content scrolls within its body. */
+.cm-panel__footer:empty{display:none}
+.cm-panel__body{padding-bottom:36px}
 @keyframes cm-current-pulse{50%{box-shadow:0 0 0 7px rgba(224,168,46,.13)}}
 .cm-mission-step.is-current .cm-mission-node{animation:cm-current-pulse 1.5s ease-in-out infinite}
 .cm-mission-step.is-upcoming .cm-mission-copy{opacity:.7}

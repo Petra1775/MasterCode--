@@ -1,19 +1,34 @@
 import { element, iconSvg, openPanel, panelButton } from '../ui/overlay.js';
+import { BADGES, isEarned } from '../badges.js';
+import { ITEMS, hasItem, normalizeItemName } from '../items.js';
 
-const BADGES = [
-    ['First Steps', 'Earned by starting your adventure and leaving home.', 'firststep.png', p => p.completedKeys.includes('room') || p.completedKeys.includes('pakYong') || (p.progress.badges || []).includes('First Steps')],
-    ['Pointer Adept', 'Earned by completing Pak Yong’s pointer quiz.', 'pointeradept.png', p => p.completedKeys.includes('pakYong') || (p.progress.badges || []).includes('Pointer Adept')],
-    ['Explorer', 'Earned by visiting Tok Wak and completing her quiz.', 'explorer.png', p => p.completedKeys.includes('bunga') || (p.progress.badges || []).includes('Explorer')],
-    ['Rescuer', 'Earned by rescuing Princess Saadong.', 'rescuer.png', p => p.completedKeys.includes('rescue') || (p.progress.badges || []).includes('Rescuer')]
-];
+const FALLBACK_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#d5ae58" stroke="#78562e" stroke-width="4"/><path d="M32 10 48 32 32 54 16 32Z" fill="#fff1c9" stroke="#78562e" stroke-width="3"/><path d="M16 32h32M32 10v44" fill="none" stroke="#ad833d" stroke-width="2"/></svg>')}`;
 
-const ITEMS = [
-    ['Serunai', 'A flute used in the pointer challenge.', 'assets/serunai.png', p => p.has('Serunai')],
-    ['Kijang', 'A story item for Raja Narai.', 'assets/kijang/kijang.png', p => p.has('Kijang')],
-    ['Bunga Melur', 'A jasmine flower for Princess Saadong.', 'assets/bunga_melur.png', p => p.has('Bunga Melur')],
-    ['Cucuk Sanggul', 'Collected after the palace challenge.', 'assets/cucuk_sanggul.png', p => p.has('Cucuk Sanggul') || p.has('Susuk Sanggul')],
-    ['Boat Ticket', 'Used to travel between harbors.', 'assets/boatticket.jpg', p => p.has('Boat Ticket')]
-];
+function itemImage(item, collected) {
+    const picture = element('img');
+    picture.src = item.icon;
+    picture.alt = collected ? item.id : `${item.id}, not found yet`;
+    picture.width = 66;
+    picture.height = 66;
+    picture.loading = 'eager';
+    picture.onerror = () => { picture.onerror = null; picture.src = FALLBACK_ICON; };
+    if (!collected) picture.classList.add('is-locked');
+    return picture;
+}
+
+function logItemDiagnostics(progress) {
+    if (new URLSearchParams(window.location.search).get('debug') !== '1') return;
+    const inventory = Array.isArray(progress.inventory) ? progress.inventory : [];
+    console.table(ITEMS.map(item => {
+        const aliases = new Set(item.names.map(normalizeItemName));
+        const inInventory = inventory.some(name => aliases.has(normalizeItemName(name)));
+        const flag = (item.flags || []).find(name => !!progress[name]) || '';
+        const completedKey = (item.completedKeys || []).find(key =>
+            (progress.completed || []).includes(key) || (progress.lifetimeCompleted || []).includes(key)
+        ) || '';
+        return { id: item.id, inInventory, flag, completedKey, finalCollected: hasItem(progress, item) };
+    }));
+}
 
 function card(title, className) {
     const node = element('article', className);
@@ -30,6 +45,7 @@ export function drawProgress(scene) {
         onClose: () => scene.returnFromProgress()
     });
     const progress = scene.progress;
+    logItemDiagnostics(progress);
     const completedKeys = [...new Set([...(progress.lifetimeCompleted || []), ...(progress.completed || [])])];
     const completed = ['pakYong', 'kijang', 'bunga', 'king', 'rescue'].filter(key => completedKeys.includes(key)).length;
     const stats = element('div', 'cm-grid cm-grid--four');
@@ -63,14 +79,10 @@ export function drawProgress(scene) {
     const inventorySection = element('section', 'cm-panel-section');
     inventorySection.append(element('h2', '', 'Inventory'));
     const inventoryGrid = element('div', 'cm-grid cm-grid--four');
-    const ownedItems = new Set(Array.isArray(progress.inventory) ? progress.inventory : []);
-    const itemState = { has: name => ownedItems.has(name) };
-    ITEMS.forEach(([name, caption, image, isOwned]) => {
-        const owned = isOwned(itemState);
+    ITEMS.forEach(itemData => {
+        const owned = hasItem(progress, itemData);
         const item = element('article', 'cm-item');
-        const picture = element('img'); picture.src = image; picture.alt = owned ? name : `${name}, not found yet`;
-        if (!owned) picture.classList.add('is-locked');
-        item.append(picture, element('strong', 'cm-item__name', name), element('span', 'cm-item__caption', caption));
+        item.append(itemImage(itemData, owned), element('strong', 'cm-item__name', itemData.id), element('span', 'cm-item__caption', itemData.desc));
         const status = element('span', `cm-chip${owned ? '' : ' cm-chip--locked'}`);
         if (!owned) status.append(iconSvg('lock'));
         status.append(document.createTextNode(owned ? 'Collected' : 'Not found yet'));
@@ -82,12 +94,12 @@ export function drawProgress(scene) {
     const badgeSection = element('section', 'cm-panel-section');
     badgeSection.append(element('h2', '', 'Milestone badges'));
     const badgeGrid = element('div', 'cm-grid cm-grid--four');
-    const badgeContext = { progress, completedKeys };
-    BADGES.forEach(([name, hint, image, isEarned]) => {
-        const earned = isEarned(badgeContext);
+    BADGES.forEach(badgeData => {
+        const earned = isEarned(progress, badgeData);
         const badge = element('article', `cm-badge ${earned ? 'is-earned' : 'is-locked'}`);
-        const picture = element('img'); picture.src = `assets/${image}`; picture.alt = `${name} badge`;
-        badge.append(picture, element('strong', 'cm-badge__name', name), element('span', 'cm-badge__hint', hint));
+        const picture = element('img'); picture.src = badgeData.icon; picture.alt = `${badgeData.id} badge`; picture.width = 76; picture.height = 76; picture.loading = 'eager';
+        picture.onerror = () => { picture.onerror = null; picture.src = FALLBACK_ICON; };
+        badge.append(picture, element('strong', 'cm-badge__name', badgeData.id), element('span', 'cm-badge__hint', badgeData.howToEarn));
         const status = element('span', `cm-chip${earned ? '' : ' cm-chip--locked'}`);
         if (!earned) status.append(iconSvg('lock'));
         status.append(document.createTextNode(earned ? 'Earned' : 'Locked'));
@@ -127,7 +139,7 @@ export function drawProfile(scene) {
     const panel = openPanel(scene, { title: 'Your profile', subtitle: 'Account details linked to your adventure.', closeLabel: '← Home', onClose: () => scene.show(3) });
     const layout = element('div', 'cm-profile');
     const photo = element('div', 'cm-profile-photo');
-    const image = element('img'); image.src = 'assets/main_character/photocard.png'; image.alt = 'CodeMaster++ player photocard';
+    const image = element('img'); image.src = 'assets/photocard-optimized.png'; image.alt = 'CodeMaster++ player photocard'; image.width = 427; image.height = 640; image.loading = 'eager';
     photo.append(image, element('strong', '', scene.progress.username || 'Adventurer'));
     const fields = element('div', 'cm-profile-fields');
     const rows = [

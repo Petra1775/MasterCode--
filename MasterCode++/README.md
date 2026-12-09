@@ -2,7 +2,7 @@
 
 CodeMaster++ is a browser-based Phaser adventure for learning C++ pointers. Explore Kota Jelasin and Ayutthaya, complete quizzes, collect story items, and rescue Princess Saadong.
 
-The responsive landing page loads before Phaser. Select **Start Playing** to start; returning visitors see **Continue Playing**. The game is designed for landscape play on phones and tablets and offers a fullscreen control where the browser supports it.
+The lightweight account page loads before Phaser. Sign in, create an account, or choose guest mode to start; an existing account session or saved guest run continues directly to the game. The game is designed for landscape play on phones and tablets and offers a fullscreen control where the browser supports it.
 
 **Development of a Web-Based Game for Learning C++ Programming**
 
@@ -12,6 +12,25 @@ Serve this project folder with a local web server; browser modules do not work r
 
 - In VS Code, install/use **Live Server**, right-click `index.html`, and choose **Open with Live Server**.
 - Keep `index.html`, `phaser.js`, `src/`, and `assets/` together in this project folder.
+
+## Check module imports
+
+Run the built-in import audit from this project folder after changing JavaScript modules:
+
+```sh
+node tools/check-imports.mjs
+```
+
+It checks local module paths and named exports used by `src/` and scripts in `index.html`; it does not require npm packages.
+
+## Loading and memory
+
+- The sign-in page is plain HTML and CSS. It does not start Phaser or load the game backgrounds before the player continues.
+- Phaser is loaded only after sign-in, sign-up, guest mode, or a saved session is accepted.
+- Full-screen backgrounds use resized WebP copies. Only the images needed by the current area are loaded; backgrounds from previous areas are released.
+- Long music, ambience, the serunai, and victory/game-over tracks stream through HTML audio rather than being decoded into Phaser's in-memory audio buffers. Short effects load into Phaser only when first used.
+- Source art remains in the repository. `.vercelignore` leaves unused source-size duplicates and design references out of the Vercel deployment.
+- Add `?debug=1` to the URL to log texture counts, active tweens, and browser heap usage when supported.
 
 ## Deploy on Vercel
 
@@ -59,7 +78,23 @@ The game uses the project URL and publishable (anon) key in `src/supabase.js` fo
 3. Ensure the Project URL and publishable key in `src/supabase.js` match the dashboard values. Never put a service-role key in browser code.
 4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Turn off **Confirm email** if new accounts should be accepted without email verification.
 
-The browser loads the Supabase JavaScript SDK from a CDN, so sign-in requires an internet connection. The Phaser game itself can still display its login screen if the SDK CDN is unavailable.
+The browser loads the Supabase JavaScript SDK from a CDN, so account sign-in requires an internet connection. If the SDK is unavailable, the account page remains usable and guest mode can still start the game.
+
+## Optional audio compression
+
+Long tracks are streamed so they do not occupy large decoded audio buffers. To reduce their download size too, create compressed copies manually and update the matching path in `src/audio.js`. Keep your source recordings as backups; these commands do not run automatically.
+
+Convert a track to mono, 32 kHz, 64 kbps MP3:
+
+```sh
+ffmpeg -i "input.mp3" -ac 1 -ar 32000 -b:a 64k "output.mp3"
+```
+
+For a loop no longer than 90 seconds, also trim the output:
+
+```sh
+ffmpeg -i "input.mp3" -t 90 -ac 1 -ar 32000 -b:a 64k "output-loop.mp3"
+```
 
 ## Project structure
 

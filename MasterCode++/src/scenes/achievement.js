@@ -1,15 +1,10 @@
 import { playSfx } from '../audio.js';
+import { BADGES, isEarned } from '../badges.js';
 // Paparkan ringkasan tamat misi dalam susun atur yang jelas dan konsisten.
 export function finishAchievement() {
-    const badgeDetails = [
-        ['First Steps', this.progress.completed.includes('room'), 'Earned by starting your adventure and leaving home.'],
-        ['Pointer Adept', this.progress.completed.includes('pakYong'), 'Earned by completing Pak Yong’s pointer quiz.'],
-        ['Explorer', this.progress.completed.includes('bunga'), 'Earned by visiting Tok Wak and completing her quiz.'],
-        ['Rescuer', this.progress.completed.includes('rescue'), 'Earned by rescuing Princess Saadong.']
-    ];
-    const justEarned = badgeDetails.filter(([name, earned]) => earned && !(this.progress.badges || []).includes(name));
+    const justEarned = BADGES.filter(badge => isEarned(this.progress, badge) && !(this.progress.badges || []).includes(badge.id));
     this.progress.badges ||= [];
-    justEarned.forEach(([name]) => this.progress.badges.push(name));
+    justEarned.forEach(badge => this.progress.badges.push(badge.id));
     // Celebrate the ending and any newly granted milestone with a small coin sound.
     playSfx(this,'sfx_coin');
     this.progress.completedAt = this.progress.completedAt || new Date().toISOString();
@@ -52,19 +47,14 @@ export function finishAchievement() {
     this.text(640, 365, 'Milestones earned', 20, '#263d50', {
         fontStyle: 'bold', align: 'center'
     }).setOrigin(0.5);
-    const milestones = [
-        { x: 340, label: 'First Steps', earned: this.progress.completed.includes('room'), reason: 'Started the adventure and left home.' },
-        { x: 540, label: 'Pointer Adept', earned: this.progress.completed.includes('pakYong'), reason: 'Answered all ten Pak Yong quiz questions.' },
-        { x: 740, label: 'Explorer', earned: this.progress.completed.includes('bunga'), reason: 'Completed Tok Wak’s garden quiz.' },
-        { x: 940, label: 'Rescuer', earned: this.progress.completed.includes('rescue'), reason: 'Rescued Princess Saadong.' }
-    ];
-    milestones.forEach(({ x, label, earned }) => {
-        this.rounded(x, 462, 180, 164, 0xffffff, 0xd8c9aa);
-        this.drawBadge(x, 425, label, earned);
-        this.text(x, 480, earned ? 'Earned' : 'Locked', 15, earned ? '#3f7651' : '#77736a', {
+    const milestones = BADGES.map((badge, index) => ({ x: 340 + index * 200, badge, earned: isEarned(this.progress, badge) }));
+    milestones.forEach(({ x, badge, earned }) => {
+        this.rounded(x, 465, 180, 170, 0xffffff, earned ? 0xe0a82e : 0xd8c9aa);
+        this.drawBadge(x, 410, badge.id, earned);
+        this.text(x, 478, earned ? 'Earned' : '🔒 Locked', 15, earned ? '#3f7651' : '#77736a', {
             fontStyle: 'bold', align: 'center'
         }).setOrigin(0.5);
-        this.text(x, 510, reason, 13, '#5a5144', { align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5);
+        this.text(x, 504, badge.howToEarn, 13, '#5a5144', { align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5);
     });
 
     this.homeButton();
@@ -76,7 +66,9 @@ export function finishAchievement() {
 export function drawBadge(x, y, label, earned) {
     const badgeKey = ({ 'First Steps': 'badge_firststep', 'Pointer Adept': 'badge_pointeradept', Explorer: 'badge_explorer', Rescuer: 'badge_rescuer' })[label];
     if (badgeKey && this.textures.exists(badgeKey)) {
-        this.ui.add(this.add.image(x, y, badgeKey).setDisplaySize(64, 64).setAlpha(earned ? 1 : 0.38));
+        const icon = this.add.image(x, y, badgeKey).setDisplaySize(58, 58);
+        if (!earned) icon.setTint(0x777777).setAlpha(.72);
+        this.ui.add(icon);
         this.text(x, y + 43, label, 16, '#4b2d22', { align: 'center' }).setOrigin(0.5);
         return;
     }

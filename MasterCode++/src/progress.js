@@ -1,10 +1,16 @@
 import { getSupabase, getSupabaseLoadError } from './supabase.js';
+import { normalizeInventory } from './items.js';
 
 const LOCAL_KEY_PREFIX = 'codemaster-plus-plus-progress-v1:';
 let saveQueue = Promise.resolve();
+// Shared starting profile for the lightweight account page and Phaser scene.
 export const freshProgress = () => ({
-    coins: 0, xp: 0, hearts: 3, level: 1, completed: [], lifetimeCompleted: [], inventory: [],
-    quizScores: [], codingSubmissions: [], kijang: false, gameComplete: false
+    username: 'Adventurer', email: '', coins: 0, xp: 0, hearts: 3, level: 1,
+    completed: [], lifetimeCompleted: [], inventory: ['Serunai'], badges: [],
+    quizScores: [], codingSubmissions: [], metRajaAbdullah: false,
+    kijang: false, kijangGiven: false, bungaGiven: false, ticketPurchased: false,
+    muted: false, q17: 0, q21: 0, qf: 0, gameComplete: false,
+    quizAttempt: null, codingRun: null, startedAt: null, completedAt: null, codingStep: 0
 });
 
 function accountStorageKey(userId) {
@@ -36,10 +42,13 @@ export async function loadProgress() {
     const { data, error } = await client.from('game_progress').select('progress').eq('user_id', user.id).maybeSingle();
     if (error) console.warn('Could not load cloud progress:', error.message);
     if (data?.progress) cloudCopy = data.progress;
-    return { ...freshProgress(), ...newerCopy(localCopy, cloudCopy) };
+    const progress = { ...freshProgress(), ...newerCopy(localCopy, cloudCopy) };
+    normalizeInventory(progress);
+    return progress;
 }
 
 export async function saveProgress(progress, { syncCloud = true } = {}) {
+    normalizeInventory(progress);
     const client = await getSupabase();
     if (!client) return { saved: false, authenticated: false };
     const { data: { session } } = await client.auth.getSession();

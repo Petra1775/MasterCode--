@@ -22,7 +22,27 @@
   <link rel="stylesheet" href="src/ui/overlay.css">
 </head>
 <body>
-  <main id="landing" class="landing-page">
+  <div id="auth-screen" class="auth-overlay" role="dialog" aria-modal="true" aria-label="CodeMaster++ account access">
+    <section class="auth-panel auth-signup">
+      <div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true">◆</span><h1>CodeMaster++</h1><p>Development of a Web-Based Game for Learning C++ Programming</p><img class="auth-photocard" src="assets/photocard-optimized.png" alt="CodeMaster++ player photocard" width="427" height="640" draggable="false"><span class="auth-brand-caption">Learn C++ through an adventure</span></div>
+      <div class="auth-content">
+        <button class="auth-back" type="button">← Welcome page</button>
+        <div class="auth-ornament" aria-hidden="true">◆</div><h2>Create your account</h2><p class="auth-subtitle">Save your journey and return anytime.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Account access"><button type="button" role="tab" aria-selected="false" data-tab="login">Log in</button><button type="button" role="tab" aria-selected="true" class="is-active" data-tab="signup">Create account</button></div>
+        <form class="auth-form" novalidate>
+          <div class="auth-field-group" data-group="username"><label for="auth-name">Username</label><input id="auth-name" name="username" type="text" autocomplete="username" minlength="2" maxlength="24" aria-describedby="auth-name-error"><span class="auth-error" id="auth-name-error" role="alert"></span></div>
+          <div class="auth-field-group" data-group="email"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="email" required aria-describedby="auth-email-error"><span class="auth-error" id="auth-email-error" role="alert"></span></div>
+          <div class="auth-field-group" data-group="password"><label for="auth-password">Password</label><div class="auth-password-wrap"><input id="auth-password" name="password" type="password" autocomplete="current-password" required aria-describedby="auth-password-error"><button class="auth-eye" type="button" aria-label="Show password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-password-error" role="alert"></span><div class="auth-strength" hidden aria-hidden="true"><span></span></div><p class="auth-strength-hint" hidden>At least 8 characters</p></div>
+          <div class="auth-field-group" data-group="confirm"><label for="auth-confirm">Confirm password</label><div class="auth-password-wrap"><input id="auth-confirm" name="confirmPassword" type="password" autocomplete="new-password" aria-describedby="auth-confirm-error"><button class="auth-eye" type="button" aria-label="Show confirm password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-confirm-error" role="alert"></span></div>
+          <button class="auth-forgot" type="button" hidden disabled>Forgot password?</button>
+          <button class="auth-submit" type="submit"><span class="auth-spinner" aria-hidden="true"></span><span class="auth-submit-label">Create account</span></button>
+          <div class="auth-validation-summary" role="status" aria-live="polite"></div><div class="auth-status" role="status" aria-live="polite"></div>
+        </form>
+        <div class="auth-divider"><span>or</span></div><button class="auth-guest" type="button">Continue as guest</button><p class="auth-guest-note">Guest progress stays in this browser tab.</p>
+      </div>
+    </section>
+  </div>
+  <main id="landing" class="landing-page" hidden>
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-shade"></div>
       <div class="hero-copy">
@@ -53,53 +73,35 @@
     <div id="game-container">
       <div id="ui-root"></div>
       <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" title="Fullscreen" tabindex="-1">⛶</button>
-      <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Loading your adventure…</span></div>
+    <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span data-loading-label>Loading your adventure…</span><span class="loading-track" aria-hidden="true"><span id="loading-progress"></span></span></div>
     </div>
   </div>
   <div id="rotate-prompt" role="status"><div><span aria-hidden="true">↻</span><h2>Rotate your phone to landscape mode</h2><p>Turn your phone sideways to play.</p></div></div>
   <script type="module">
-    const startButton=document.querySelector('#start-game');
-    const landing=document.querySelector('#landing');
-    const shell=document.querySelector('#game-shell');
-    const loading=document.querySelector('#loading');
-    window.codeMasterExitToLanding=()=>{document.querySelector('#ui-root .auth-overlay')?.remove();shell.hidden=true;landing.hidden=false;};
-    const fullscreen=document.querySelector('#fullscreen-toggle');
-    fullscreen.addEventListener('mousedown',event=>event.preventDefault());
-    ['keydown','keyup'].forEach(type=>fullscreen.addEventListener(type,event=>{
-      if(event.key==='Enter'||event.key===' ')event.preventDefault();
-    }));
-    const focusGameCanvas=()=>{
-      const canvas=shell.querySelector('canvas');
-      if(!canvas)return;
-      canvas.tabIndex=0;
-      canvas.focus({preventScroll:true});
-    };
-    let launched=false;
-    if(localStorage.getItem('codemasterPlayed')==='yes')startButton.textContent='Continue Playing';
+    try {
+      await import('./src/auth-page.js?v=20261209.1');
+    } catch (error) {
+      console.error('Could not load the login page:', error);
+      const screen = document.querySelector('#auth-screen');
+      screen.replaceChildren();
+      Object.assign(screen.style, { display: 'grid', placeItems: 'center', padding: '24px', zIndex: '9999' });
+      const panel = document.createElement('section');
+      Object.assign(panel.style, { width: 'min(100%, 520px)', padding: '32px', border: '2px solid #c9a45f', borderRadius: '16px', background: '#38291e', color: '#fff0cb', textAlign: 'center', font: '700 1rem Nunito, Arial, sans-serif', boxShadow: '0 12px 40px #0008' });
+      const message = document.createElement('p');
+      message.textContent = 'Something went wrong loading the login page. Please refresh.';
+      const reload = document.createElement('button');
+      reload.type = 'button';
+      reload.textContent = 'Reload';
+      Object.assign(reload.style, { minHeight: '46px', padding: '8px 24px', border: '1px solid #e0a82e', borderRadius: '8px', background: '#e0a82e', color: '#2a1d14', font: '800 1rem Nunito, Arial, sans-serif', cursor: 'pointer' });
+      reload.addEventListener('click', () => location.reload());
+      panel.append(message, reload);
+      screen.append(panel);
+    }
+  </script>
+  <script>
+    const fullscreen=document.querySelector('#fullscreen-toggle'),shell=document.querySelector('#game-shell');
     if(!document.fullscreenEnabled)fullscreen.hidden=true;
-    startButton.addEventListener('click',async()=>{
-      if(launched){landing.hidden=true;shell.hidden=false;window.codeMasterShowAuth?.();return;}
-      launched=true;startButton.disabled=true;
-      landing.hidden=true;shell.hidden=false;loading.hidden=false;
-      try{
-        await document.fonts.load('700 20px Nunito');
-        await document.fonts.load('700 30px Cinzel');
-        await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='phaser.js';script.onload=resolve;script.onerror=()=>reject(new Error('Could not load Phaser.'));document.head.append(script);});
-        await import('./src/main.js');
-        localStorage.setItem('codemasterPlayed','yes');
-      }catch(error){loading.innerHTML='<span>Could not start the game. Refresh and try again.</span>';console.error(error);launched=false;startButton.disabled=false;return;}
-      loading.hidden=true;startButton.disabled=false;
-    });
-    fullscreen.addEventListener('click',async event=>{
-      event.preventDefault();
-      fullscreen.blur();
-      try{
-        if(!document.fullscreenElement)await document.querySelector('#game-container').requestFullscreen?.();
-        else await document.exitFullscreen?.();
-      }catch(error){console.warn('Fullscreen could not be changed:',error);}
-      fullscreen.blur();
-      requestAnimationFrame(focusGameCanvas);
-    });
+    fullscreen.addEventListener('click',async event=>{event.preventDefault();try{if(!document.fullscreenElement)await document.querySelector('#game-container').requestFullscreen?.();else await document.exitFullscreen?.();}catch(error){console.warn('Fullscreen could not be changed:',error);}});
   </script>
 </body>
 </html>

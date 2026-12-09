@@ -5,8 +5,9 @@ import { QUIZ, quiz, answer, showQuizRetryPopup } from './quiz2.js';
 import { finishAchievement, drawBadge } from './achievement.js';
 import { challenge } from './coding_challenge.js';
 import { continueGame as resumeSavedGame, hasSavedGame, rememberScreen } from './continue.js';
-import { AUDIO_FILES, audioForScreen, duck, loadAudio, playSfx, unduck } from '../audio.js';
+import { AUDIO_FILES, audioForScreen, duck, loadAudio, pauseSceneAudio, playSfx, playStreamTrack, resumeSceneAudio, setSceneMuted, stopStreamTrack, unduck } from '../audio.js';
 import { element, getOverlayRoot, iconSvg, openPanel, panelButton } from '../ui/overlay.js';
+import { normalizeInventory } from '../items.js';
 
 const NAMES = ['Create account','Login','Home','Progress','Guide','Profile','Pointer notes: basics','Pointer notes: memory','Pointer notes: operators','Pointer notes: example','Pointer notes: mistakes','Your room','Village request','Jelasin Palace','Main mission','Kota Jelasin','Pak Yong quiz','Game over','Village shop','Inside shop','Tok Wak quiz','Harbor','Island route','Harbor Ayutthaya','Capital','King Narai','Pointer challenge','King Narai faints','Cucuk Sanggul','Princess Saadong','Congratulations'];
 const NEXT = {3:12,12:13,13:14,14:15,15:16,16:17,17:19,19:20,20:21,21:22,22:23,23:24,24:25,25:26,26:27,27:28,28:29,29:30,30:31,31:3};
@@ -23,8 +24,80 @@ function addHomeHover(buttonContainer){
 // Progress bersama untuk nyawa, mata, item, checkpoint, dan tiket kapal.
 function defaults(){return {username:'Adventurer',email:'',coins:0,xp:0,hearts:3,inventory:['Serunai'],completed:[],lifetimeCompleted:[],badges:[],metRajaAbdullah:false,kijangGiven:false,bungaGiven:false,muted:false,q17:0,q21:0,qf:0,kijang:false,ticketPurchased:false,quizAttempt:null,codingRun:null,startedAt:null,completedAt:null,codingStep:0};}
 
+// Lazy texture paths use resized WebP backgrounds and keep pixel-art sprites as PNG.
+const ASSET_FILES={home_ui:'assets/home_ui.webp',room:'assets/room.webp',outside_house:'assets/outside_house.webp',istana_jembal_inside:'assets/istana_jembal_inside.webp',Jembal:'assets/Jembal.webp',shop:'assets/shop.webp',inside_shop:'assets/inside_shop.webp',pakyong_house:'assets/pakyong_house.webp',tokwak_gardens:'assets/tokwak_gardens.webp',harborjembal:'assets/harborjembal.webp',Ayutthaya:'assets/Ayutthaya.webp',harborayutthaya:'assets/harborayutthaya.webp',ayutthaya_castle_outside:'assets/ayutthaya_castle_outside.webp',ayutthaya_castle_inside:'assets/ayutthaya_castle_inside.webp',king_naraithrone:'assets/king_naraithrone.webp',narairoom:'assets/narairoom.webp',mc_idle:'assets/main_character/mc_idle.png',mc_head:'assets/main_character/mc_head.png',hulubalang:'assets/hulubalang.png',sultan_abdullah:'assets/sultan_abdullah.png',pakyong:'assets/pakyong.png',tokwak:'assets/tok_wak/Tok_Wak.png',King_Narai1:'assets/King_Narai1.png',King_Naraidie:'assets/King_Naraidie.png',gameover:'assets/main_character/gameover.png',tryagain:'assets/main_character/tryagain.png',bunga_melur:'assets/bunga_melur.png',cucuk_sanggul:'assets/cucuk_sanggul.png',serunai:'assets/serunai.png',kijang:'assets/kijang/kijang.png',saadong:'assets/saadong/saadong.png',badges:'assets/badges.jpg',xp:'assets/xp.png',boat_ticket:'assets/boatticket.jpg',badge_firststep:'assets/firststep.png',badge_pointeradept:'assets/pointeradept.png',badge_explorer:'assets/explorer.png',badge_rescuer:'assets/rescuer.png',furniture:'assets/furniture.png'};
+const CORE_TEXTURES=new Set(['mc_idle']);
+const SCREEN_ASSETS={3:['home_ui'],4:['home_ui'],5:['home_ui'],6:['home_ui'],7:['home_ui'],8:['home_ui'],9:['home_ui'],10:['home_ui'],11:['home_ui'],12:['room'],13:['outside_house','hulubalang'],14:['istana_jembal_inside','sultan_abdullah'],15:['istana_jembal_inside','sultan_abdullah'],16:['Jembal'],17:['pakyong_house','pakyong'],18:['gameover','tryagain'],19:['shop'],20:['inside_shop','kijang'],21:['tokwak_gardens','tokwak'],22:['harborjembal','boat_ticket'],23:['Ayutthaya'],24:['harborayutthaya'],25:['ayutthaya_castle_outside'],26:['king_naraithrone','King_Narai1'],27:['ayutthaya_castle_inside','King_Narai1'],28:['ayutthaya_castle_inside','King_Naraidie','cucuk_sanggul'],29:['narairoom','cucuk_sanggul'],30:['narairoom','saadong','cucuk_sanggul','bunga_melur'],31:['badge_firststep','badge_pointeradept','badge_explorer','badge_rescuer']};
+const BACKGROUND_KEYS={3:'home_ui',4:'home_ui',5:'home_ui',6:'home_ui',7:'home_ui',8:'home_ui',9:'home_ui',10:'home_ui',11:'home_ui',12:'room',13:'outside_house',14:'istana_jembal_inside',15:'istana_jembal_inside',16:'Jembal',17:'pakyong_house',18:'gameover',19:'shop',20:'inside_shop',21:'tokwak_gardens',22:'harborjembal',23:'Ayutthaya',24:'harborayutthaya',25:'ayutthaya_castle_outside',26:'king_naraithrone',27:'ayutthaya_castle_inside',28:'ayutthaya_castle_inside',29:'narairoom',30:'narairoom'};
+
 export class Start extends Phaser.Scene {
   constructor(){super('Start');this.screen=1;this.progress=defaults();this.history=[];this.domForm=null;this.sceneBackground=null;this.challengeIndex=0;}
+  ensureTextures(keys,screen){
+    const job=()=>new Promise(resolve=>{
+      if(this.screen!==screen)return resolve();
+      const missing=[...new Set(keys)].filter(key=>ASSET_FILES[key]&&!this.textures.exists(key));
+      if(!missing.length)return resolve();
+      const onComplete=()=>{this.load.off('loaderror',onError);resolve();};
+      const onError=file=>console.warn('Game image failed to load:',file?.key,file?.url);
+      this.load.on('loaderror',onError);this.load.once('complete',onComplete);
+      missing.forEach(key=>this.load.image(key,ASSET_FILES[key]));
+      this.load.start();
+    });
+    this.textureQueue=(this.textureQueue||Promise.resolve()).then(job,job);
+    return this.textureQueue;
+  }
+  releaseUnusedTextures(nextKeys){
+    const keep=new Set([...CORE_TEXTURES,...nextKeys]);
+    (this.activeTextureKeys||[]).forEach(key=>{if(!keep.has(key)&&this.textures.exists(key))this.textures.remove(key);});
+    this.activeTextureKeys=[...nextKeys];
+  }
+  showLoadingCard(){
+    this.ui.removeAll(true);
+    this.ui=this.add.container(0,0);
+    const panel=this.add.rectangle(640,360,420,120,0x18212f,.96).setStrokeStyle(2,0xc9a95f);
+    const title=this.add.text(640,328,'Preparing this area…',{fontFamily:TITLE_FONT,fontSize:'20px',color:'#fff1d2'}).setOrigin(.5);
+    const track=this.add.rectangle(640,390,320,14,0xf2e3c5).setStrokeStyle(1,0xc9a95f);
+    const fill=this.add.rectangle(482,390,0,8,0xc99a45).setOrigin(0,.5);
+    this.ui.add([panel,title,track,fill]);
+    this.assetProgressHandler=value=>fill.setDisplaySize(312*value,8);
+    this.load.on('progress',this.assetProgressHandler);
+  }
+  renderScreen(screen){
+    this.ui.removeAll(true);this.ui=this.add.container(0,0);this.loadingTarget=null;
+    this.bg.setFillStyle(screen===18?0x351d27:[12,13,14,20,26,30].includes(screen)?0x69492f:[16,17,19,21,22,23,24,25].includes(screen)?0x568451:0x27443e);
+    this.drawScreenBackground(screen);
+    if(screen===1||screen===2)this.auth(screen===1);
+    else if(screen===3)this.home();
+    else if(screen===4)drawProgress(this);
+    else if(screen===5)drawGuide(this);
+    else if(screen===6)drawProfile(this);
+    else if(screen>=7&&screen<=11)drawNotes(this,screen);
+    else if(screen===12)this.room();
+    else if(screen===13)this.villageDialogue();
+    else if(screen===14)this.palaceDialogue();
+    else if(screen===15)this.mission();
+    else if(screen===16)this.map();
+    else if(screen===17||screen===21){if(this.quizIntroStage===screen)this.quizDialogue(screen);else this.quiz(screen);}
+    else if(screen===18)this.gameOver();
+    else if(screen===19)this.shopOutside();
+    else if(screen===20)this.shopInside();
+    else if(screen===22)this.harbor();
+    else if(screen===23)this.islands();
+    else if(screen===24)this.dock();
+    else if(screen===25)this.capital();
+    else if(screen===26)this.king();
+    else if(screen===27)this.challenge();
+    else if(screen===28)this.kingFaints();
+    else if(screen===29)this.collectCucuk();
+    else if(screen===30)this.princess();
+    else if(screen===31)this.finish();
+    if(this.resumeCheckpoint){const position=this.progress.resumePosition;if(position&&this.actor&&this.move)this.actor.setPosition(Phaser.Math.Clamp(position.x,50,1230),Phaser.Math.Clamp(position.y,125,625));this.resumeCheckpoint=false;}
+    if(this.assetProgressHandler){this.load.off('progress',this.assetProgressHandler);this.assetProgressHandler=null;}
+    this.queuedMessages?.filter(item=>item.screen===screen).forEach(item=>this.message(item.title,item.body,item.nextScreen));
+    this.queuedMessages=[];
+    audioForScreen(this,screen);
+    if(new URLSearchParams(window.location.search).get('debug')==='1')console.info('screen memory',screen,{usedJSHeapSize:performance.memory?.usedJSHeapSize??null,textures:this.textures.getTextureKeys().length,activeTweens:this.tweens.getTweens().length});
+  }
   preload(){
     // Keep users informed while large backgrounds are being downloaded.
     const loading=this.add.container(0,0).setDepth(10000);
@@ -33,32 +106,17 @@ export class Start extends Phaser.Scene {
     loading.add(this.add.rectangle(640,370,420,22,0xf2e3c5).setStrokeStyle(2,0xc9a95f));
     const fill=this.add.rectangle(432,370,0,14,0xc99a45).setOrigin(0,.5);
     loading.add(fill);
-    this.load.on('progress',value=>fill.width=416*value);
-    this.load.once('complete',()=>loading.destroy());
-    const assets=[
-      ['signin_background','assets/signinbackground.png'],['home_ui','assets/home_ui.png'],
-      ['room','assets/room.png'],['outside_house','assets/outside_house.png'],['istana_jembal_inside','assets/istana_jembal_inside.png'],
-      ['Jembal','assets/Jembal.png'],['garden','assets/garden.png'],['shop','assets/shop.png'],['inside_shop','assets/inside_shop.png'],
-      ['pakyong_house','assets/pakyong_house.png'],
-      ['tokwak_gardens','assets/tokwak_gardens.jpg'],
-      ['harborjembal','assets/harborjembal.png'],['Ayutthaya','assets/Ayutthaya.png'],['harborayutthaya','assets/harborayutthaya.png'],
-      ['ayutthaya_castle_outside','assets/ayutthaya_castle_outside.png'],['ayutthaya_castle_inside','assets/ayutthaya_castle_inside.png'],
-      ['king_naraithrone','assets/king_naraithrone.png'],['narairoom','assets/narairoom.png'],['King_Narai1','assets/King_Narai1.png'],['King_Naraidie','assets/King_Naraidie.png'],
-      ['hulubalang','assets/hulubalang.png'],['sultan_abdullah','assets/sultan_abdullah.png'],['pakyong','assets/pakyong.png'],
-      ['tokwak','assets/tok_wak/Tok_Wak.png'],['photocard','assets/main_character/photocard.png'],['mc_idle','assets/main_character/mc_idle.png'],['mc_head','assets/main_character/mc_head.png'],
-      ['gameover','assets/main_character/gameover.png'],['tryagain','assets/main_character/tryagain.png'],
-      ['bunga_melur','assets/bunga_melur.png'],['cucuk_sanggul','assets/cucuk_sanggul.png'],['serunai','assets/serunai.png'],
-      ['kijang','assets/kijang/kijang.png'],['saadong','assets/saadong/saadong.png'],['badges','assets/badges.jpg'],['xp','assets/xp.png'],
-      ['boat_ticket','assets/boatticket.jpg'],['badge_firststep','assets/firststep.png'],['badge_pointeradept','assets/pointeradept.png'],['badge_explorer','assets/explorer.png'],['badge_rescuer','assets/rescuer.png']
-    ];
-    assets.forEach(([key,path])=>this.load.image(key,path));
-    // King Narai poses are loaded as separate sprite frames.
+    this.load.on('progress',value=>{fill.width=416*value;const bar=document.querySelector('#loading-progress');if(bar)bar.style.width=`${Math.round(value*100)}%`;});
+    this.load.once('complete',()=>{loading.destroy();const overlay=document.querySelector('#loading');if(overlay)overlay.hidden=true;});
+    // Only the initial game background and player are decoded at startup.
+    [['home_ui',ASSET_FILES.home_ui],['mc_idle',ASSET_FILES.mc_idle]].forEach(([key,path])=>this.load.image(key,path));
+    this.activeTextureKeys=['home_ui'];
   }
   async create(){
-    // Draw the login screen immediately; network checks happen only after the user submits the form.
-    // Waiting for Supabase here left the deployed game showing only its dark canvas on slow networks.
-    this.authenticatedUser=null;
-    this.progress=defaults();
+    const boot=window.CodeMasterBoot||{};
+    this.authenticatedUser=boot.ready?boot.user||null:null;
+    this.progress={...defaults(),...(boot.ready?boot.progress||{}:{})};
+    this.lowPower=!!this.sys.game.device.input.touch||Number(navigator.deviceMemory||8)<=4;
     if(!this.progress.startedAt)this.progress.startedAt=new Date().toISOString();
     const storedMute=localStorage.getItem('codemasterMuted');
     this.muted=storedMute===null?!!this.progress.muted:storedMute==='true';this.sound.mute=this.muted;
@@ -94,12 +152,12 @@ export class Start extends Phaser.Scene {
     this.input.keyboard.on('keydown-P',()=>{if(!this.isGameInputBlocked())this.openProgress();});
     this.input.keyboard.on('keydown-C',()=>{if(!this.isGameInputBlocked())this.openMission();});
     this.input.keyboard.on('keydown-ENTER',()=>{if(!this.isGameInputBlocked()&&this.dialogOpen)this.advanceDialogue();});
+    this.visibilityHandler=()=>{if(document.hidden){pauseSceneAudio(this);this.game.loop.sleep();}else{this.game.loop.wake();resumeSceneAudio(this);audioForScreen(this,this.screen);}};
+    document.addEventListener('visibilitychange',this.visibilityHandler);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>document.removeEventListener('visibilitychange',this.visibilityHandler));
     this.save();
-    if (document.fonts?.load) { await Promise.allSettled([document.fonts.load('700 24px Nunito'), document.fonts.load('700 30px Cinzel')]); }
-    this.show(localStorage.getItem('codemasterAuthReturning')==='yes'||localStorage.getItem('codemasterPlayed')==='yes'?2:1,false);
-    // Audio is large, so load it after the first usable screen is already visible.
-    // This keeps slow music downloads from holding the Phaser boot screen open.
-    loadAudio(this);
+    this.show(boot.ready?3:2,false);
+    loadAudio(this,boot.ready?3:2);
   }
   update(_t,delta){
     if(this.isGameInputBlocked()){this.touchDirections={};return;}
@@ -131,7 +189,7 @@ export class Start extends Phaser.Scene {
     this.hint.setText(close?(this.screen===16?'E KEY  →  Press E to enter '+this.move.label:'Press E to '+this.move.label):(this.screen===16?'Move near a place, then press E':(this.move.far||'Move with the arrow keys')));
     if(close&&Phaser.Input.Keyboard.JustDown(this.keys.SPACE))this.interact();
   }
-  save(syncCloud=true){if(!this.authenticatedUser)return;saveProgress(this.progress,{syncCloud}).catch(error=>console.warn('Progress sync failed.',error));}
+  save(syncCloud=true){normalizeInventory(this.progress);if(!this.authenticatedUser){try{sessionStorage.setItem('codemaster-guest-progress',JSON.stringify(this.progress));}catch(error){console.warn('Could not save this tab’s guest checkpoint.',error);}return;}saveProgress(this.progress,{syncCloud}).catch(error=>console.warn('Progress sync failed.',error));}
   // Let letters and symbols go into account fields instead of triggering game shortcuts.
   isTextEntryFocused(){const active=document.activeElement;return !!active&&(active.matches?.('input,textarea,select,[contenteditable="true"]')||this.domForm?.node?.contains(active));}
   isGameInputBlocked(){return this.isTextEntryFocused()||!!this.domForm?.node?.isConnected||!!this.dialogOpen;}
@@ -194,43 +252,22 @@ export class Start extends Phaser.Scene {
     if(rememberScreen(this.progress,this.screen))this.save();
     this.domForm?.destroy();this.domForm=null;this.syncKeyboardAfterDomClose?.();this.timer?.remove();this.timer=null;this.challengeTimer?.remove();this.challengeTimer=null;this.mapArrivalTimer?.remove();this.mapArrivalTimer=null;
     this.ui.removeAll(true);this.ui=this.add.container(0,0);this.muteIcon=null;this.muteButton=null;this.muteBackground=null;this.move=null;this.actor=null;this.dialogOpen=false;this.domForm=null;
-    this.bg.setFillStyle(this.screen===18?0x351d27:[12,13,14,20,26,30].includes(this.screen)?0x69492f:[16,17,19,21,22,23,24,25].includes(this.screen)?0x568451:0x27443e);
-    const s=this.screen;this.drawScreenBackground(s);
-    if(s===1||s===2)this.auth(s===1);
-    else if(s===3)this.home();
-    else if(s===4)drawProgress(this);
-    else if(s===5)drawGuide(this);
-    else if(s===6)drawProfile(this);
-    else if(s>=7&&s<=11)drawNotes(this,s);
-    else if(s===12)this.room();
-    else if(s===13)this.villageDialogue();
-    else if(s===14)this.palaceDialogue();
-    else if(s===15)this.mission();
-    else if(s===16)this.map();
-    else if(s===17||s===21){if(this.quizIntroStage===s)this.quizDialogue(s);else this.quiz(s);}
-    else if(s===18)this.gameOver();
-    else if(s===19)this.shopOutside();
-    else if(s===20)this.shopInside();
-    else if(s===22)this.harbor();
-    else if(s===23)this.islands();
-    else if(s===24)this.dock();
-    else if(s===25)this.capital();
-    else if(s===26)this.king();
-    else if(s===27)this.challenge();
-    else if(s===28)this.kingFaints();
-    else if(s===29)this.collectCucuk();
-    else if(s===30)this.princess();
-    else if(s===31)this.finish();
-    if(this.resumeCheckpoint){const position=this.progress.resumePosition;if(position&&this.actor&&this.move)this.actor.setPosition(Phaser.Math.Clamp(position.x,50,1230),Phaser.Math.Clamp(position.y,125,625));this.resumeCheckpoint=false;}
-    audioForScreen(this,this.screen);
+    const s=this.screen,keys=SCREEN_ASSETS[s]||[];
+    this.releaseUnusedTextures(keys);
+    const missing=keys.some(key=>ASSET_FILES[key]&&!this.textures.exists(key));
+    if(missing){
+      this.loadingTarget=s;this.queuedMessages=(this.queuedMessages||[]).filter(item=>item.screen===s);this.showLoadingCard();
+      this.ensureTextures(keys,s).then(()=>{if(this.screen!==s)return;this.renderScreen(s);});
+      return;
+    }
+    this.renderScreen(s);
   }
   drawScreenBackground(screen){
-    const backgrounds={1:'signin_background',2:'signin_background',3:'home_ui',4:'home_ui',5:'home_ui',6:'home_ui',7:'home_ui',8:'home_ui',9:'home_ui',10:'home_ui',11:'home_ui',12:'room',13:'outside_house',14:'istana_jembal_inside',15:'istana_jembal_inside',16:'Jembal',17:'pakyong_house',18:'gameover',19:'shop',20:'inside_shop',21:'tokwak_gardens',22:'harborjembal',23:'Ayutthaya',24:'harborayutthaya',25:'ayutthaya_castle_outside',26:'king_naraithrone',27:'ayutthaya_castle_inside',28:'ayutthaya_castle_inside',29:'narairoom',30:'narairoom',31:'signin_background'};
-    const key=backgrounds[screen];if(!key||!this.textures.exists(key)){this.hasSceneBackground=false;return;}
+    const key=BACKGROUND_KEYS[screen];if(!key||!this.textures.exists(key)){this.hasSceneBackground=false;return;}
     const source=this.textures.get(key).getSourceImage();const scale=Math.max(1280/source.width,720/source.height);
     this.sceneBackground=this.add.image(640,screen===12?230:360,key).setDisplaySize(source.width*scale,source.height*scale).setDepth(-1);this.ui.add(this.sceneBackground);this.hasSceneBackground=true;
   }
-  text(x,y,str,size=20,color='#38271d',opts={}){const requestedFont=opts.fontFamily||GAME_FONT,scale=this.scale.displaySize.width/1280,minSize=scale<.7?Math.min(40,14/Math.max(scale,.35)):16,readableSize=requestedFont.toLowerCase().includes('mono')?size:Math.max(size,minSize);let t=this.add.text(x,y,str,{fontFamily:requestedFont,fontSize:readableSize+'px',resolution:Math.min(window.devicePixelRatio||1,2),color,lineSpacing:6,letterSpacing:.15,...opts});this.ui.add(t);return t;}
+  text(x,y,str,size=20,color='#38271d',opts={}){const requestedFont=opts.fontFamily||GAME_FONT,scale=this.scale.displaySize.width/1280,minSize=scale<.7?Math.min(40,14/Math.max(scale,.35)):16,readableSize=requestedFont.toLowerCase().includes('mono')?size:Math.max(size,minSize);let t=this.add.text(x,y,str,{fontFamily:requestedFont,fontSize:readableSize+'px',resolution:Math.min(window.devicePixelRatio||1,1.5),color,lineSpacing:6,letterSpacing:.15,...opts});this.ui.add(t);return t;}
   addText(x,y,str,size=20,color='#38271d',opts={}){return this.text(x,y,str,size,color,opts);}
   panel(x,y,w,h,color=0xfff1d2,stroke=0x8d6034){let p=this.add.rectangle(x,y,w,h,color).setStrokeStyle(4,stroke);this.ui.add(p);return p;}
   rounded(x,y,w,h,color=0xfff1d2,stroke=0x8d6034){let g=this.add.graphics();g.fillStyle(color,1).fillRoundedRect(x-w/2,y-h/2,w,h,22);g.lineStyle(4,stroke,1).strokeRoundedRect(x-w/2,y-h/2,w,h,22);this.ui.add(g);return g;}
@@ -371,7 +408,7 @@ export class Start extends Phaser.Scene {
       const cardHeight=contentBottom-cardY+padding;
       const background=this.rounded(centerX,cardY+cardHeight/2,cardWidth,cardHeight,0xf1e6c9,0xe0a82e);
       card.addAt(background,0);
-      if(reduceMotion){card.setAlpha(1);}else{
+      if(reduceMotion||this.lowPower){card.setAlpha(1);}else{
         card.setAlpha(0);card.y=12;
         this.tweens.add({targets:card,alpha:1,y:0,duration:250,ease:'Sine.easeOut'});
       }
@@ -405,7 +442,7 @@ export class Start extends Phaser.Scene {
       this.fitText(control.getAt(1),110,29,13);
       utility.add(control);addHomeHover(control);
     });
-    if(!reduceMotion){
+    if(!reduceMotion&&!this.lowPower){
       utility.setAlpha(0);utility.y=8;
       this.tweens.add({targets:utility,alpha:1,y:0,duration:250,delay:60,ease:'Sine.easeOut'});
     }
@@ -446,7 +483,7 @@ export class Start extends Phaser.Scene {
           <span class="auth-brand-mark">◆</span>
           <h1>CodeMaster++</h1>
           <p>Development of a Web-Based Game for Learning C++ Programming</p>
-          <img class="auth-photocard" src="assets/main_character/photocard.png" alt="CodeMaster++ player photocard" draggable="false">
+          <img class="auth-photocard" src="assets/photocard-optimized.png" alt="CodeMaster++ player photocard" width="427" height="640" loading="eager" draggable="false">
           <span class="auth-brand-caption">Learn C++ through an adventure</span>
         </div>
         <div class="auth-content">
@@ -571,6 +608,7 @@ export class Start extends Phaser.Scene {
         if(localStorage.getItem('codemasterMuted')===null){this.muted=!!this.progress.muted;this.sound.mute=this.muted;}
         if(!Array.isArray(this.progress.inventory))this.progress.inventory=[];
         if(!this.progress.inventory.includes('Serunai'))this.progress.inventory.unshift('Serunai');
+        normalizeInventory(this.progress);
         await saveProgress(this.progress);this.show(3);
       }catch(error){status.classList.add('is-error');status.textContent=error.message||'Account sign-in failed. You can continue as a guest.';}
       finally{if(overlay.isConnected){submit.disabled=false;panel.classList.remove('is-loading');submitLabel.textContent=signup?'Create account':'Log in';}}
@@ -585,9 +623,9 @@ export class Start extends Phaser.Scene {
   drawGuide(){drawGuide(this);}
   showScreen(n){this.show(n);}
   async changeProfileField(field){let v=window.prompt('Enter new '+field,field==='password'?'':this.progress[field]||'');if(v===null||!v.trim())return;try{if(field==='password')await updateAccount({password:v});else if(field==='email'){await updateAccount({email:v.trim()});this.progress.email=v.trim();}else{await updateAccount({data:{full_name:v.trim()}});this.progress.username=v.trim();}this.save();this.show(6,false);this.message('Profile updated',field==='email'?'Check your inbox if Supabase requires email confirmation.':'Your profile change was saved.');}catch(error){if(field==='username'){this.progress.username=v.trim();this.save();this.show(6,false);this.message('Profile updated','Your username is saved with game progress.');return;}this.message('Could not update '+field,error.message||'Try again after signing in.');}}
-  async deleteAccount(){if(!window.confirm('Delete saved game progress and sign out?'))return;this.progress=defaults();await saveProgress(this.progress);await signOut().catch(()=>{});this.authenticatedUser=null;this.show(1,false);this.message('Game profile reset','Saved progress was cleared. Supabase login accounts must be removed by the project administrator.');}
-  toggleAudio(){this.muted=!this.muted;this.progress.muted=this.muted;localStorage.setItem('codemasterMuted',String(this.muted));this.sound.mute=this.muted;this.save();this.drawSoundIcon();if(!this.muted)audioForScreen(this,this.screen);if(this.screen===3)this.show(3,false);}
-  async logOut(){await signOut().catch(()=>{});this.authenticatedUser=null;this.progress=defaults();this.show(1,false);}
+  async deleteAccount(){if(!window.confirm('Delete saved game progress and sign out?'))return;this.progress=defaults();await saveProgress(this.progress);await signOut().catch(()=>{});window.location.reload();}
+  toggleAudio(){this.muted=!this.muted;this.progress.muted=this.muted;localStorage.setItem('codemasterMuted',String(this.muted));this.sound.mute=this.muted;setSceneMuted(this,this.muted);this.save();this.drawSoundIcon();if(!this.muted)audioForScreen(this,this.screen);if(this.screen===3)this.show(3,false);}
+  async logOut(){await signOut().catch(()=>{});sessionStorage.removeItem('codemaster-guest-progress');window.location.reload();}
   sceneryForWorld(kind){
     if(this.hasSceneBackground)return;let g=this.add.graphics();if(kind==='room'){g.fillStyle(0x593e30).fillRect(0,0,1280,160);g.fillStyle(0x9f7047).fillRect(0,160,1280,560);for(let y=200;y<720;y+=70)g.lineStyle(2,0x7b5338,.7).lineBetween(0,y,1280,y);g.fillStyle(0xead2a7).fillRect(210,330,230,130);g.fillStyle(0x4a2926).fillRect(1080,310,130,315);}
     else if(kind==='castle'){g.fillStyle(0x765840).fillRect(0,0,1280,720);for(let i=0;i<8;i++){let x=80+i*160;g.fillStyle(i%2?0xb88649:0x9a4d3b).fillRect(x,130,85,590);g.fillStyle(0xe0c07c).fillTriangle(x-8,130,x+42,50,x+93,130);}}
@@ -600,7 +638,7 @@ export class Start extends Phaser.Scene {
     // Soft light sits behind the doorway and remains part of this screen's UI container.
     const glow=this.add.ellipse(x,y-52,150,180,0xffd36b,.28).setBlendMode(Phaser.BlendModes.ADD);
     this.ui.add(glow);
-    this.tweens.add({targets:glow,alpha:{from:.15,to:.5},scale:{from:.95,to:1.12},duration:900,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
+    if(!this.lowPower)this.tweens.add({targets:glow,alpha:{from:.15,to:.5},scale:{from:.95,to:1.12},duration:900,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
     const frame=this.add.graphics();
     frame.fillStyle(0x382319,1).fillRoundedRect(x-40,y-108,80,108,{tl:34,tr:34,bl:0,br:0});
     frame.lineStyle(4,0xe0a82e,1).strokeRoundedRect(x-40,y-108,80,108,{tl:34,tr:34,bl:0,br:0});
@@ -610,7 +648,7 @@ export class Start extends Phaser.Scene {
     this.ui.add(frame);
     const arrow=this.add.text(x,y-129,'▼',{fontFamily:GAME_FONT,fontSize:'22px',fontStyle:'bold',color:'#e0a82e',stroke:'#2a1d14',strokeThickness:4}).setOrigin(.5);
     this.ui.add(arrow);
-    this.tweens.add({targets:arrow,y:y-118,duration:500,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
+    if(!this.lowPower)this.tweens.add({targets:arrow,y:y-118,duration:500,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
     this.text(x,y+22,label,15,'#fff4d8',{fontStyle:'bold',align:'center',backgroundColor:'#302019',padding:{x:9,y:5}}).setOrigin(.5);
   }
   createTouchPad(){
@@ -832,11 +870,11 @@ export class Start extends Phaser.Scene {
     this.line++;if(this.line<this.lines.length){this.typeLine();return;}
     this.dialogOpen=false;this.dialogPanel?.destroy();this.speaker?.destroy();this.dialog?.destroy();this.dialogButton?.destroy();this.dialogDone?.();
   }
-  message(title,body,nextScreen=this.screen){this.ui.add(this.add.rectangle(640,360,1280,720,0x111820,.42).setInteractive());this.rounded(640,360,650,320,0xfff4dc,0x986b3f);this.text(640,270,title,29,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,350,body,20,'#4b2d22',{align:'center',wordWrap:{width:530}}).setOrigin(.5);this.button(640,455,190,50,'Continue',()=>this.show(nextScreen,false));}
+  message(title,body,nextScreen=this.screen){if(this.loadingTarget===this.screen){this.queuedMessages||=[];this.queuedMessages.push({screen:this.screen,title,body,nextScreen});return;}this.ui.add(this.add.rectangle(640,360,1280,720,0x111820,.42).setInteractive());this.rounded(640,360,650,320,0xfff4dc,0x986b3f);this.text(640,270,title,29,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,350,body,20,'#4b2d22',{align:'center',wordWrap:{width:530}}).setOrigin(.5);this.button(640,455,190,50,'Continue',()=>this.show(nextScreen,false));}
   challenge() { return challenge.call(this); }
   // Mainkan fail serunai sebenar untuk setiap jawapan coding yang betul.
-  playSerunai(){if(this.muted||!this.cache.audio.exists('serunai_song'))return;this.serunaiSound?.stop();this.serunaiSound?.destroy();duck(this,.15);this.serunaiSound=this.sound.add('serunai_song',{volume:.65});this.serunaiSound.once('complete',()=>{this.serunaiSound?.destroy();this.serunaiSound=null;unduck(this);});this.serunaiSound.play();}
+  playSerunai(){if(this.muted)return;stopStreamTrack(this,'serunai_song');duck(this,.15);this.serunaiSound=playStreamTrack(this,'serunai_song',{volume:.65,onDone:()=>{this.serunaiSound=null;unduck(this);}});}
   // Lagu berhenti hanya apabila adegan Raja Narai rebah bermula.
-  stopSerunai(){this.serunaiSound?.stop();this.serunaiSound?.destroy();this.serunaiSound=null;unduck(this);}
+  stopSerunai(){stopStreamTrack(this,'serunai_song');this.serunaiSound=null;unduck(this);}
 
 }

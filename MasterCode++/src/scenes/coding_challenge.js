@@ -1,6 +1,6 @@
 import { playSfx } from '../audio.js';
 export function startCodingChallenge() {
-    if (this.progress.completed.includes(3)) return this.message('The Serunai has sounded', 'The Susuk Sanggul is in your inventory. Go to Puteri Saadong.');
+    if (this.progress.completed.includes(3)) return this.message('The Serunai has sounded', 'The Cucuk Sanggul is in your inventory. Go to Puteri Saadong.');
     this.busy = true;
     this.dialogTitle = 'C++ Pointer Challenge';
     this.dialogText = 'Complete the code so p points to the integer and the flute prints its value. Example: number = 7, p = &number, cout << *p;';
@@ -33,9 +33,9 @@ export async function checkGameCode(source) {
     this.progress.coins += 50;
     this.progress.xp += 200;
     this.progress.codingSubmissions.push({ source, passed: true, date: new Date().toISOString() });
-    if (!this.progress.inventory.includes('Susuk Sanggul')) this.progress.inventory.push('Susuk Sanggul');
+    if (!this.progress.inventory.includes('Cucuk Sanggul')) this.progress.inventory.push('Cucuk Sanggul');
     await this.persist();
-    this.choiceDialog('The Serunai sounds!', 'Code accepted! +50 coins and +200 XP. The Susuk Sanggul is in your inventory.', [{ label: 'Go to the princess', onClick: () => { this.busy = false; this.clearDialog(); this.player.setPosition(400, 500); } }]);
+    this.choiceDialog('The Serunai sounds!', 'Code accepted! +50 coins and +200 XP. The Cucuk Sanggul is in your inventory.', [{ label: 'Go to the princess', onClick: () => { this.busy = false; this.clearDialog(); this.player.setPosition(400, 500); } }]);
 
 }
 
