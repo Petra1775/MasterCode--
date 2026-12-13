@@ -2,7 +2,7 @@
 
 CodeMaster++ is a browser-based Phaser adventure for learning C++ pointers. Explore Kota Jelasin and Ayutthaya, complete quizzes, collect story items, and rescue Princess Saadong.
 
-The lightweight account page loads before Phaser. Sign in, create an account, or choose guest mode to start; an existing account session or saved guest run continues directly to the game. The game is designed for landscape play on phones and tablets and offers a fullscreen control where the browser supports it.
+The lightweight account page loads before Phaser. Sign in or create an account to play; a valid existing account session continues directly to the game. The game is designed for landscape play on phones and tablets and offers a fullscreen control where the browser supports it.
 
 **Development of a Web-Based Game for Learning C++ Programming**
 
@@ -15,7 +15,7 @@ Serve this project folder with a local web server; browser modules do not work r
 
 ## Check module imports
 
-Run the built-in import audit from this project folder after changing JavaScript modules:
+Run the built-in import audit from this project folder after changing JavaScript modules. It checks exact local file casing and verifies each named import against the module's exports:
 
 ```sh
 node tools/check-imports.mjs
@@ -26,7 +26,7 @@ It checks local module paths and named exports used by `src/` and scripts in `in
 ## Loading and memory
 
 - The sign-in page is plain HTML and CSS. It does not start Phaser or load the game backgrounds before the player continues.
-- Phaser is loaded only after sign-in, sign-up, guest mode, or a saved session is accepted.
+- Phaser is loaded only after sign-in, sign-up, or a valid saved account session is accepted.
 - Full-screen backgrounds use resized WebP copies. Only the images needed by the current area are loaded; backgrounds from previous areas are released.
 - Long music, ambience, the serunai, and victory/game-over tracks stream through HTML audio rather than being decoded into Phaser's in-memory audio buffers. Short effects load into Phaser only when first used.
 - Source art remains in the repository. `.vercelignore` leaves unused source-size duplicates and design references out of the Vercel deployment.
@@ -56,18 +56,18 @@ This is a static HTML/JavaScript project, not a Next.js app.
 
 1. Start at home, leave through the hallway, and follow the Hulubalang to meet Raja Abdullah.
 2. Visit Pak Yong and answer all 10 pointer questions correctly to earn 100 coins and XP.
-3. Buy a Kijang in the village shop for 135 coins; bring it to King Narai as an offering.
-4. Visit Tok Wak and answer all 5 quiz questions correctly to receive Bunga Melur and 50 coins; give the flower to Princess Saadong.
+3. Visit Tok Wak’s Garden and answer all 5 questions correctly to obtain Bunga Melur and earn 50 coins.
+4. Buy a Kijang at the village shop for 135 coins.
 5. Buy a boat ticket for 15 coins at Kota Jelasin Harbor and travel to Ayutthaya.
-6. Go through the Ayutthaya Harbor and Siam Palace. Give King Narai the Kijang, then meet him.
-7. Complete three pointer coding tasks within 30 seconds per task. At least two correct answers pass the challenge.
-8. Collect the Cucuk Sanggul and find Princess Saadong to finish the adventure.
+6. Go through Ayutthaya Harbor and the Siam Palace. Offer the Kijang to King Narai as tribute.
+7. Complete the pointer coding challenge to defeat King Narai, then collect the Cucuk Sanggul and reach Princess Saadong.
+8. Give the Bunga Melur to Princess Saadong to complete the adventure.
 
 The quizzes share the player's lives. Retrying after a failed quiz or coding challenge costs one life. A run begins with three lives.
 
 ## Start Adventure and saved progress
 
-**Start Adventure** restarts the story route from home, resets run checkpoints and travel unlocks, and restores three lives. It preserves accumulated coins, XP, inventory, and earned badges. Logged-in progress is saved to Supabase. Guest progress is temporary and may be lost when the page is closed.
+**Start Adventure** restarts the story route from home, resets run checkpoints and travel unlocks, and restores three lives. It preserves accumulated coins, XP, inventory, and earned badges. Account progress is saved to Supabase, with an account-specific device copy used to protect progress during connection failures.
 
 ## Supabase setup
 
@@ -78,7 +78,7 @@ The game uses the project URL and publishable (anon) key in `src/supabase.js` fo
 3. Ensure the Project URL and publishable key in `src/supabase.js` match the dashboard values. Never put a service-role key in browser code.
 4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Turn off **Confirm email** if new accounts should be accepted without email verification.
 
-The browser loads the Supabase JavaScript SDK from a CDN, so account sign-in requires an internet connection. If the SDK is unavailable, the account page remains usable and guest mode can still start the game.
+The browser loads the Supabase JavaScript SDK from a CDN, so account sign-in requires an internet connection. If the SDK or network is unavailable, the account page displays a connection message and the game remains locked until the player can sign in.
 
 ## Optional audio compression
 

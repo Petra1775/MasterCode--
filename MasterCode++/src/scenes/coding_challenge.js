@@ -213,12 +213,14 @@ function showCodingResult(scene, score) {
     scene.progress.codingRun = null;
     scene.save();
     scene.text(640, 365, 'You passed with at least 2 correct answers.', 17, '#765334', { align: 'center' }).setOrigin(.5);
-    scene.button(640, 435, 270, 50, 'Continue', () => scene.show(28));
+    const continueChallenge=()=>scene.show(28);
+    scene.button(640, 435, 270, 50, 'Continue', continueChallenge);
+    scene.confirmAction=continueChallenge;
     return;
   }
 
   scene.text(640, 365, `Lives remaining: ${scene.progress.hearts}. Retrying costs one life.`, 17, '#765334', { align: 'center' }).setOrigin(.5);
-  scene.button(640, 435, 270, 50, 'Try Again (-1 life)', () => {
+  const retry=()=>{
     scene.progress.hearts = Math.max(0, (scene.progress.hearts || 0) - 1);
     scene.progress.codingRun = null;
     if (scene.progress.hearts === 0) {
@@ -228,5 +230,7 @@ function showCodingResult(scene, score) {
     }
     scene.save();
     scene.show(27, false);
-  });
+  };
+  scene.button(640, 435, 270, 50, 'Try Again (-1 life)', retry);
+  scene.confirmAction=retry;
 }

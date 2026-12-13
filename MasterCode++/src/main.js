@@ -23,4 +23,5 @@ const config = {
     }
 };
 
-new Phaser.Game(config);
+if (window.CodeMasterBoot?.ready && window.CodeMasterBoot.user?.id) new Phaser.Game(config);
+else window.codeMasterRequireLogin?.();

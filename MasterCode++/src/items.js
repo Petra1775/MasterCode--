@@ -1,8 +1,8 @@
 // Canonical item metadata and the legacy names retained by older progress saves.
 export const ITEMS = [
     { id: 'Serunai', names: ['Serunai', 'serunai'], icon: 'assets/serunai.png', desc: 'A flute used in the pointer challenge.', flags: [] },
-    { id: 'Kijang', names: ['Kijang', 'kijang', 'Kijang (deer)'], icon: 'assets/kijang/kijang.png', desc: 'A story item for Raja Narai.', flags: ['kijang'] },
-    { id: 'Bunga Melur', names: ['Bunga Melur', 'bunga_melur', 'Bunga melur'], icon: 'assets/bunga_melur.png', desc: 'A jasmine flower for Princess Saadong.', flags: [], completedKeys: ['bunga'] },
+    { id: 'Kijang', names: ['Kijang', 'kijang', 'Kijang (deer)'], icon: 'assets/kijang/kijang.png', desc: 'A tribute for King Narai.', flags: ['kijang', 'kijangGifted', 'kijangGiven'], completedKeys: ['kijang', 'tribute'] },
+    { id: 'Bunga Melur', names: ['Bunga Melur', 'bunga_melur', 'Bunga melur'], icon: 'assets/bunga_melur.png', desc: 'A gift for Princess Saadong.', flags: ['melurGiven', 'bungaGiven'], completedKeys: ['bunga'] },
     { id: 'Cucuk Sanggul', names: ['Cucuk Sanggul', 'Susuk Sanggul', 'cucuk_sanggul'], icon: 'assets/cucuk_sanggul.png', desc: 'Collected after the palace challenge.', flags: [], completedKeys: ['cucuk'] },
     { id: 'Boat Ticket', names: ['Boat Ticket', 'boat_ticket'], icon: 'assets/boatticket.jpg', desc: 'Used to travel between harbors.', flags: ['ticketPurchased'] }
 ];

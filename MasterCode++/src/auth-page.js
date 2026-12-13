@@ -1,4 +1,4 @@
-import { currentUser, freshProgress, loadProgress, resetPassword, saveProgress, signIn, signUp } from './progress.js';
+import { authErrorMessage, currentUser, freshProgress, loadProgress, resetPassword, saveProgress, signIn, signUp } from './progress.js';
 import { normalizeInventory } from './items.js';
 
 const auth = document.querySelector('#auth-screen');
@@ -21,15 +21,23 @@ const fieldGroups = {
 let mode = 'signup';
 let booting = false;
 let landingScrollPosition = 0;
+let returningAccountUser = null;
 
-function showAuth(){
+function showAuth({pushHistory=true,nextMode=mode}={}){
   if(!landing.hidden)landingScrollPosition=window.scrollY;
   auth.hidden=false;landing.hidden=true;
+  mode=nextMode==='login'?'login':'signup';
+  setMode(mode,{focus:false,writeHash:false});
+  if(pushHistory)history.pushState({cmView:'auth',mode},'',`${location.pathname}#${mode}`);
   requestAnimationFrame(logAuthTabTargets);
 }
 function showLanding(){
   auth.hidden=true;landing.hidden=false;
   requestAnimationFrame(()=>{window.scrollTo(0,landingScrollPosition);landing.querySelector('#start-game')?.focus({preventScroll:true});});
+}
+function returnToLanding(){
+  if(history.state?.cmView==='auth'){history.back();return;}
+  showLanding();
 }
 function setMode(nextMode,{focus=false,writeHash=true}={}){
   mode=nextMode==='login'?'login':'signup';
@@ -56,7 +64,7 @@ function setMode(nextMode,{focus=false,writeHash=true}={}){
   status.textContent='';status.classList.remove('is-error','is-success');
   summary.textContent='';summary.classList.remove('is-error');
   form.querySelectorAll('.auth-field-group input').forEach(field=>{field.removeAttribute('aria-invalid');field.closest('.auth-field-group').querySelector('.auth-error').textContent='';});
-  if(writeHash){const hash=`#${mode}`;if(location.hash!==hash)history.replaceState(null,'',`${location.pathname}${location.search}${hash}`);}
+  if(writeHash){const hash=`#${mode}`;history.replaceState({...(history.state||{}),cmView:'auth',mode},'',`${location.pathname}${hash}`);}
   if(focus&&!matchMedia('(pointer: coarse)').matches){
     const first=signup?username:email;
     requestAnimationFrame(()=>first.focus({preventScroll:true}));
@@ -64,7 +72,7 @@ function setMode(nextMode,{focus=false,writeHash=true}={}){
 }
 
 function logAuthTabTargets(){
-  if(new URLSearchParams(location.search).get('debug')!=='1'||auth.hidden)return;
+  if(!window.CODEMASTER_DEBUG||auth.hidden)return;
   for(const tab of auth.querySelectorAll('.auth-tabs [data-tab]')){
     const rect=tab.getBoundingClientRect();
     const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
@@ -107,10 +115,12 @@ function validate(){
   return valid;
 }
 
-async function startGame(user,progress,mode){
+async function startGame(user,progress){
+  if(!user?.id){window.codeMasterRequireLogin();return;}
   if(booting)return;
   booting=true;
-  window.CodeMasterBoot={ready:true,user,progress,mode};
+  window.CodeMasterBoot={ready:true,user,progress};
+  history.replaceState({cmView:'game'},'',location.pathname);
   auth.hidden=true;landing.hidden=true;
   document.querySelector('#game-shell').hidden=false;
   const loading=document.querySelector('#loading');loading.hidden=false;loading.querySelector('[data-loading-label]').textContent='Loading your adventure…';
@@ -127,27 +137,67 @@ async function startGame(user,progress,mode){
   }
 }
 
-function guestProgress(){
+const startButton=landing.querySelector('#start-game');
+async function refreshStartButton(){
   try{
-    const saved=JSON.parse(sessionStorage.getItem('codemaster-guest-progress')||'null');
-    if(saved&&Number(saved.resumeScreen)>=12&&Number(saved.resumeScreen)<=31)return {...freshProgress(),...saved};
-  }catch{}
-  return freshProgress();
+    const user=await currentUser();
+    returningAccountUser=user;
+    startButton.textContent=user?'Continue Playing':'Start Playing';
+  }catch{
+    returningAccountUser=null;
+    startButton.textContent='Start Playing';
+  }
+}
+async function startFromWelcome(){
+  if(booting)return;
+  startButton.disabled=true;
+  const hadReturningSession=!!returningAccountUser;
+  try{
+    const user=await currentUser();
+    returningAccountUser=user;
+    if(user){
+      const cloud=await loadProgress();
+      const progress={...freshProgress(),...cloud,email:user.email||''};
+      if(!Array.isArray(progress.inventory))progress.inventory=[];
+      if(!progress.inventory.some(item=>String(item).trim().toLowerCase()==='serunai'))progress.inventory.unshift('Serunai');
+      normalizeInventory(progress);
+      await saveProgress(progress);
+      await startGame(user,progress);
+      return;
+    }
+    showAuth({nextMode:hadReturningSession?'login':'signup'});
+    if(hadReturningSession){status.classList.add('is-error');status.textContent='Please log in to continue.';}
+  }catch(error){
+    console.error('Could not continue the saved adventure:',error);
+    showAuth({nextMode:'login'});
+    status.classList.add('is-error');
+    status.textContent=authErrorMessage(error);
+  }finally{
+    if(!booting)startButton.disabled=false;
+  }
 }
 
 auth.addEventListener('click',async event=>{
   const button=event.target.closest('button');
   if(!button||!auth.contains(button))return;
+  button.blur();
   if(button.dataset.tab){setMode(button.dataset.tab,{focus:true});return;}
-  if(button.matches('.auth-back')){showLanding();return;}
-  if(button.matches('.auth-guest')){await startGame(null,guestProgress(),'guest');return;}
+  if(button.matches('.auth-back')){returnToLanding();return;}
   if(button.matches('.auth-eye')){
     const field=button.parentElement.querySelector('input'),visible=field.type==='password';
     field.type=visible?'text':'password';button.textContent=visible?'Hide':'Show';button.setAttribute('aria-pressed',String(visible));field.focus();return;
   }
   if(button.matches('.auth-forgot'))await sendPasswordReset();
 });
-landing.querySelector('#start-game').addEventListener('click',showAuth);
+startButton.addEventListener('click',event=>{event.currentTarget.blur();startFromWelcome();});
+auth.addEventListener('keydown',event=>{
+  if(!event.target.matches('[role="tab"]'))return;
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+  event.preventDefault();
+  const next=event.key==='Home'?'login':event.key==='End'?'signup':mode==='login'?'signup':'login';
+  setMode(next,{focus:false});
+  auth.querySelector(`[data-tab="${next}"]`).focus();
+},true);
 auth.addEventListener('keydown',event=>event.stopPropagation(),true);
 for(const input of auth.querySelectorAll('input')){
   input.addEventListener('input',()=>{if(input.disabled)return;setError(input.name==='confirmPassword'?'confirm':input.name,'');if(input.name==='password'&&mode==='signup'&&confirmPassword.value)checkField('confirmPassword');validateSummaryOnly();});
@@ -170,7 +220,7 @@ async function sendPasswordReset(){
 form.addEventListener('submit',async event=>{
   event.preventDefault();status.textContent='';status.classList.remove('is-error','is-success');
   const name=username.value.trim(),emailValue=email.value.trim(),passwordValue=password.value,confirmValue=confirmPassword.value;
-  if(new URLSearchParams(location.search).get('debug')==='1')console.info('Auth fields',Array.from(form.elements).filter(field=>field.name).map(field=>({name:field.name,length:field.value.length})));
+  if(window.CODEMASTER_DEBUG)console.info('Auth fields',Array.from(form.elements).filter(field=>field.name).map(field=>({name:field.name,length:field.value.length})));
   if(!validate()){auth.querySelector('[aria-invalid="true"]')?.focus();return;}
   const signup=mode==='signup';
   submit.disabled=true;auth.querySelector('.auth-panel').classList.add('is-loading');submitLabel.textContent=signup?'Creating account…':'Connecting…';
@@ -183,27 +233,28 @@ form.addEventListener('submit',async event=>{
     if(localStorage.getItem('codemasterMuted')!==null)progress.muted=localStorage.getItem('codemasterMuted')==='true';
     progress.inventory=Array.isArray(progress.inventory)?progress.inventory:[];
     if(!progress.inventory.some(item=>String(item).trim().toLowerCase()==='serunai'))progress.inventory.unshift('Serunai');
-    normalizeInventory(progress);await saveProgress(progress);await startGame(user,progress,'account');
-  }catch(error){status.classList.add('is-error');status.textContent=error.message||'Account access failed. You can continue as a guest.';}
+    normalizeInventory(progress);await saveProgress(progress);await startGame(user,progress);
+  }catch(error){status.classList.add('is-error');status.textContent=authErrorMessage(error);}
   finally{if(auth.isConnected){submit.disabled=false;auth.querySelector('.auth-panel').classList.remove('is-loading');submitLabel.textContent=signup?'Create account':'Log in';}}
 });
 
-window.codeMasterShowAuth=()=>{booting=false;showAuth();};
-window.codeMasterExitToLanding=showLanding;
+window.codeMasterShowAuth=()=>{booting=false;showAuth({nextMode:'login'});};
+window.codeMasterRequireLogin=()=>{
+  booting=false;
+  window.CodeMasterBoot={ready:false,user:null};
+  document.querySelector('#game-shell').hidden=true;
+  document.querySelector('#loading').hidden=true;
+  showAuth({nextMode:'login'});
+  status.classList.add('is-error');
+  status.textContent='Please log in to continue.';
+};
+window.codeMasterExitToLanding=returnToLanding;
 
-const requestedMode=location.hash==='#login'||location.hash==='#signup'?location.hash.slice(1):null;
-const returning=localStorage.getItem('codemasterAuthReturning')==='yes'||localStorage.getItem('codemasterPlayed')==='yes';
-setMode(requestedMode||(returning?'login':'signup'),{focus:false});
-requestAnimationFrame(logAuthTabTargets);
-
-// Reuse a live account session or a same-tab guest checkpoint without opening Phaser first.
-async function restoreReturningPlayer(){
-  const saved=guestProgress();
-  if(saved.resumeScreen){await startGame(null,saved,'guest');return;}
-  try{
-    const user=await Promise.race([currentUser(),new Promise(resolve=>setTimeout(()=>resolve(null),2200))]);
-    if(user){const cloud=await loadProgress();const progress={...freshProgress(),...cloud,email:user.email||''};if(!progress.inventory.includes('Serunai'))progress.inventory.unshift('Serunai');normalizeInventory(progress);await saveProgress(progress);await startGame(user,progress,'account');return;}
-  }catch(error){console.warn('Could not restore the account session; showing sign in.',error);}
-  showAuth();
-}
-restoreReturningPlayer();
+setMode('signup',{focus:false,writeHash:false});
+window.addEventListener('popstate',event=>{
+  if(event.state?.cmView==='auth'){
+    const hashMode=location.hash==='#login'?'login':'signup';
+    showAuth({pushHistory:false,nextMode:hashMode});
+  }else showLanding();
+});
+refreshStartButton();

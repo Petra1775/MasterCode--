@@ -29,7 +29,7 @@ export function getSupabase() {
                     console.warn(`Could not load Supabase SDK from ${source}.`, error);
                 }
             }
-            console.warn('Supabase SDK could not be loaded; local guest progress remains available.', clientLoadError);
+            console.warn('Supabase SDK could not be loaded; account features are temporarily unavailable.', clientLoadError);
             return null;
         })();
     }

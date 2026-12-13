@@ -144,7 +144,9 @@ export function showQuizRewardPopup(scene, title, reward, nextScreen, itemTextur
     } else {
         scene.text(640, 340, reward, 21, '#4b2d22', { align: 'center', wordWrap: { width: 590 } }).setOrigin(.5);
     }
-    scene.button(640, 455, 220, 50, 'Continue', () => { scene.show(nextScreen, false); if(tokWakReward)unduck(scene); });
+    const continueAfterReward=()=>{scene.show(nextScreen, false);if(tokWakReward)unduck(scene);};
+    scene.button(640, 455, 220, 50, 'Continue', continueAfterReward);
+    scene.confirmAction=continueAfterReward;
 }
 
 // Paparkan satu popup; nyawa berkurang hanya apabila pemain memilih Try Again.
@@ -155,7 +157,7 @@ export function showQuizRetryPopup(scene, stage, score, total) {
         align: 'center', wordWrap: { width: 560 }
     }).setOrigin(.5);
     scene.text(640, 365, `Lives remaining: ${scene.progress.hearts}. Retrying costs one life.`, 17, '#765334', { align: 'center' }).setOrigin(.5);
-    scene.button(640, 440, 270, 50, 'Try Again (-1 life)', () => {
+    const retry=()=>{
         scene.progress.hearts = Math.max(0, (scene.progress.hearts || 0) - 1);
         if (scene.progress.hearts === 0) {
             scene.progress.quizAttempt = null;
@@ -166,5 +168,7 @@ export function showQuizRetryPopup(scene, stage, score, total) {
         scene.progress.quizAttempt = { stage, index: 0, score: 0 };
         scene.save();
         scene.show(stage, false);
-    });
+    };
+    scene.button(640, 440, 270, 50, 'Try Again (-1 life)', retry);
+    scene.confirmAction=retry;
 }

@@ -17,7 +17,7 @@ export function getOverlayRoot() {
 export function panelButton(label, action, variant = 'secondary') {
   const button = element('button', `cm-button cm-button--${variant}`, label);
   button.type = 'button';
-  button.addEventListener('click', action);
+  button.addEventListener('click', event => { button.blur(); action(event); });
   return button;
 }
 

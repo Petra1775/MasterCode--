@@ -58,7 +58,9 @@ export function finishAchievement() {
     });
 
     this.homeButton();
-    this.button(525, 605, 205, 46, 'Return home', () => this.show(3));
+    const returnHome=()=>this.show(3);
+    this.button(525, 605, 205, 46, 'Return home', returnHome);
+    this.confirmAction=returnHome;
     // Begin another adventure without clearing accumulated coins, XP, items, or badges.
     this.button(755, 605, 205, 46, 'Play again', () => this.startAdventure());
 }

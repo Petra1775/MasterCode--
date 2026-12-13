@@ -17,7 +17,7 @@ function itemImage(item, collected) {
 }
 
 function logItemDiagnostics(progress) {
-    if (new URLSearchParams(window.location.search).get('debug') !== '1') return;
+    if (!window.CODEMASTER_DEBUG) return;
     const inventory = Array.isArray(progress.inventory) ? progress.inventory : [];
     console.table(ITEMS.map(item => {
         const aliases = new Set(item.names.map(normalizeItemName));
@@ -40,14 +40,14 @@ function card(title, className) {
 export function drawProgress(scene) {
     const panel = openPanel(scene, {
         title: 'Your progress',
-        subtitle: 'Coins, experience, story items and learning milestones.',
+        subtitle: 'Coins, experience, quest steps and story item status.',
         closeLabel: '← Back',
         onClose: () => scene.returnFromProgress()
     });
     const progress = scene.progress;
     logItemDiagnostics(progress);
     const completedKeys = [...new Set([...(progress.lifetimeCompleted || []), ...(progress.completed || [])])];
-    const completed = ['pakYong', 'kijang', 'bunga', 'king', 'rescue'].filter(key => completedKeys.includes(key)).length;
+    const completed = ['pakYong', 'bunga', 'kijang', 'ayutthaya', 'tribute', 'rescue', 'melurGiven'].filter(key => completedKeys.includes(key)).length;
     const stats = element('div', 'cm-grid cm-grid--four');
     const addStat = (label, value, icon = null) => {
         const stat = element('article', 'cm-stat');
@@ -65,15 +65,15 @@ export function drawProgress(scene) {
         const heart = iconSvg('heart'); heart.classList.toggle('is-empty', i >= (progress.hearts ?? 0)); heartIcons.append(heart);
     }
     hearts.append(heartIcons); stats.append(hearts);
-    stats.append(addStat('Levels complete', `${completed} / 5`));
+    stats.append(addStat('Mission steps', `${completed} / 7`));
     panel.body.append(stats);
 
     const progressBar = element('div', 'cm-progress');
     const segments = element('div', 'cm-progress__segments');
-    segments.setAttribute('role', 'progressbar'); segments.setAttribute('aria-label', 'Levels complete');
-    segments.setAttribute('aria-valuemin', '0'); segments.setAttribute('aria-valuemax', '5'); segments.setAttribute('aria-valuenow', String(completed));
-    for (let i = 0; i < 5; i++) { const segment = element('span', `cm-progress__segment${i < completed ? ' is-filled' : ''}`); segments.append(segment); }
-    progressBar.append(segments, element('span', 'cm-muted', `${Math.round(completed / 5 * 100)}% complete`));
+    segments.setAttribute('role', 'progressbar'); segments.setAttribute('aria-label', 'Mission steps complete');
+    segments.setAttribute('aria-valuemin', '0'); segments.setAttribute('aria-valuemax', '7'); segments.setAttribute('aria-valuenow', String(completed));
+    for (let i = 0; i < 7; i++) { const segment = element('span', `cm-progress__segment${i < completed ? ' is-filled' : ''}`); segments.append(segment); }
+    progressBar.append(segments, element('span', 'cm-muted', `${Math.round(completed / 7 * 100)}% complete`));
     panel.body.append(progressBar);
 
     const inventorySection = element('section', 'cm-panel-section');
@@ -83,9 +83,12 @@ export function drawProgress(scene) {
         const owned = hasItem(progress, itemData);
         const item = element('article', 'cm-item');
         item.append(itemImage(itemData, owned), element('strong', 'cm-item__name', itemData.id), element('span', 'cm-item__caption', itemData.desc));
+        const given = itemData.id === 'Kijang' ? !!(progress.kijangGifted || progress.kijangGiven)
+            : itemData.id === 'Bunga Melur' ? !!(progress.melurGiven || progress.bungaGiven) : false;
         const status = element('span', `cm-chip${owned ? '' : ' cm-chip--locked'}`);
         if (!owned) status.append(iconSvg('lock'));
-        status.append(document.createTextNode(owned ? 'Collected' : 'Not found yet'));
+        const label = given ? (itemData.id === 'Kijang' ? 'Given to King Narai' : 'Given to Princess Saadong') : owned ? 'Collected' : 'Not found yet';
+        status.append(document.createTextNode(label));
         item.append(status);
         inventoryGrid.append(item);
     });
@@ -117,7 +120,7 @@ export function drawGuide(scene) {
         ['quiz', 'Quizzes', 'Choose an answer. A correct answer earns coins or story items; a wrong answer costs a heart.'],
         ['code', 'Pointer challenge', 'Type C++ code to complete each task. Use the hints if you get stuck.'],
         ['progress', 'Progress', 'Press P to see your coins, XP, items and badges.'],
-        ['mission', 'Main Mission', 'Press C to see your mission checklist.']
+        ['mission', 'Main Mission', 'Press C to follow the quest: Pak Yong, Tok Wak, the village shop, Ayutthaya, King Narai, then Princess Saadong. Give her the Bunga Melur to finish.']
     ];
     const grid = element('div', 'cm-grid cm-grid--three');
     instructions.forEach(([icon, title, description]) => {

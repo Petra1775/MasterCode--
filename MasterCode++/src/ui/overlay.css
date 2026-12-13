@@ -43,6 +43,31 @@
 /* Empty panels do not reserve a footer band; long Progress content scrolls within its body. */
 .cm-panel__footer:empty{display:none}
 .cm-panel__body{padding-bottom:36px}
+/* Main Mission: a compact header with a scrollable, fully described quest path. */
+.cm-mission-overlay .cm-panel{width:min(94vw,920px);max-height:calc(100dvh - 24px)}
+.cm-mission-overlay .cm-panel__header{padding-bottom:14px}
+.cm-mission-overlay .cm-panel__title{padding-right:230px}
+.cm-mission-overlay .cm-button--back{max-width:225px;white-space:nowrap}
+.cm-mission-header-progress{display:flex;align-items:center;gap:14px;margin-top:13px}
+.cm-mission-count{flex:0 0 auto;padding:5px 10px;border:1px solid #c8ab71;border-radius:999px;background:#fff4dc;color:#614522;font-size:14px;font-weight:900}
+.cm-mission-segments{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:min(100%,340px);height:10px}
+.cm-mission-segments span{border-radius:999px;background:#d9c59f}
+.cm-mission-segments span.is-filled{background:#5f8d3a}
+.cm-mission-overlay .cm-panel__body{padding:24px 28px 30px}
+.cm-mission-list{gap:12px}
+.cm-mission-list::before{left:21px;top:32px;bottom:32px}
+.cm-mission-step{grid-template-columns:44px minmax(0,1fr);gap:14px;padding:15px 17px}
+.cm-mission-node{width:42px;height:42px}
+.cm-mission-copy{gap:6px}
+.cm-mission-copy__heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.cm-mission-copy__heading h2{min-width:0;color:#3b2a1a;font:700 1rem/1.3 Cinzel,Georgia,serif}
+.cm-mission-step.is-complete .cm-mission-copy__heading h2{text-decoration:line-through;text-decoration-color:#81957b}
+.cm-mission-status{flex:0 0 auto;padding:4px 10px;border-radius:999px;background:#e6dcc7;color:#574b3b;font-size:12px;font-weight:900;white-space:nowrap}
+.cm-mission-status.is-current{background:#f3dfaa;color:#61470f}
+.cm-mission-status.is-complete{background:#dce9d0;color:#31572d}
+.cm-mission-step.is-upcoming .cm-mission-copy p{color:#716655}
+.cm-progress__segments[aria-label="Mission steps complete"]{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media(max-width:760px){.cm-mission-overlay .cm-panel__title{padding-right:0;padding-top:42px}.cm-mission-overlay .cm-button--back{top:12px;right:12px;max-width:220px;min-height:40px}.cm-mission-overlay .cm-panel__header{padding-top:12px}.cm-mission-overlay .cm-panel__body{padding:16px}.cm-mission-step{padding:12px}.cm-mission-copy__heading{align-items:flex-start;flex-direction:column;gap:5px}.cm-mission-status{font-size:11px}}
 @keyframes cm-current-pulse{50%{box-shadow:0 0 0 7px rgba(224,168,46,.13)}}
 .cm-mission-step.is-current .cm-mission-node{animation:cm-current-pulse 1.5s ease-in-out infinite}
 .cm-mission-step.is-upcoming .cm-mission-copy{opacity:.7}

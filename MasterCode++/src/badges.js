@@ -1,8 +1,8 @@
 export const BADGES = [
     { id: 'First Steps', key: 'room', icon: 'assets/firststep.png', howToEarn: 'Leave home to begin.' },
     { id: 'Pointer Adept', key: 'pakYong', icon: 'assets/pointeradept.png', howToEarn: 'Pass Pak Yong’s quiz.' },
-    { id: 'Explorer', key: 'bunga', icon: 'assets/explorer.png', howToEarn: 'Pass Tok Wak’s quiz.' },
-    { id: 'Rescuer', key: 'rescue', icon: 'assets/rescuer.png', howToEarn: 'Rescue Puteri Saadong.' }
+    { id: 'Explorer', key: 'bunga', icon: 'assets/explorer.png', howToEarn: 'Pass Tok Wak’s quiz to obtain Bunga Melur.' },
+    { id: 'Rescuer', key: 'rescue', icon: 'assets/rescuer.png', howToEarn: 'Rescue Princess Saadong from King Narai.' }
 ];
 
 export function isEarned(progress, badge) {

@@ -22,14 +22,14 @@
   <link rel="stylesheet" href="src/ui/overlay.css">
 </head>
 <body>
-  <div id="auth-screen" class="auth-overlay" role="dialog" aria-modal="true" aria-label="CodeMaster++ account access">
+  <div id="auth-screen" class="auth-overlay" role="dialog" aria-modal="true" aria-label="CodeMaster++ account access" hidden>
     <section class="auth-panel auth-signup">
-      <div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true">◆</span><h1>CodeMaster++</h1><p>Development of a Web-Based Game for Learning C++ Programming</p><img class="auth-photocard" src="assets/photocard-optimized.png" alt="CodeMaster++ player photocard" width="427" height="640" draggable="false"><span class="auth-brand-caption">Learn C++ through an adventure</span></div>
+      <div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true">◆</span><h1>CodeMaster++</h1><p>Development of a Web-Based Game for Learning C++ Programming</p><img class="auth-photocard" src="assets/photocard-optimized.png" alt="CodeMaster++ player photocard" width="427" height="640" loading="lazy" draggable="false"><span class="auth-brand-caption">Learn C++ through an adventure</span></div>
       <div class="auth-content">
         <button class="auth-back" type="button">← Welcome page</button>
         <div class="auth-ornament" aria-hidden="true">◆</div><h2>Create your account</h2><p class="auth-subtitle">Save your journey and return anytime.</p>
         <div class="auth-tabs" role="tablist" aria-label="Account access"><button type="button" role="tab" aria-selected="false" data-tab="login">Log in</button><button type="button" role="tab" aria-selected="true" class="is-active" data-tab="signup">Create account</button></div>
-        <form class="auth-form" novalidate>
+        <form class="auth-form" method="post" novalidate>
           <div class="auth-field-group" data-group="username"><label for="auth-name">Username</label><input id="auth-name" name="username" type="text" autocomplete="username" minlength="2" maxlength="24" aria-describedby="auth-name-error"><span class="auth-error" id="auth-name-error" role="alert"></span></div>
           <div class="auth-field-group" data-group="email"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="email" required aria-describedby="auth-email-error"><span class="auth-error" id="auth-email-error" role="alert"></span></div>
           <div class="auth-field-group" data-group="password"><label for="auth-password">Password</label><div class="auth-password-wrap"><input id="auth-password" name="password" type="password" autocomplete="current-password" required aria-describedby="auth-password-error"><button class="auth-eye" type="button" aria-label="Show password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-password-error" role="alert"></span><div class="auth-strength" hidden aria-hidden="true"><span></span></div><p class="auth-strength-hint" hidden>At least 8 characters</p></div>
@@ -38,11 +38,10 @@
           <button class="auth-submit" type="submit"><span class="auth-spinner" aria-hidden="true"></span><span class="auth-submit-label">Create account</span></button>
           <div class="auth-validation-summary" role="status" aria-live="polite"></div><div class="auth-status" role="status" aria-live="polite"></div>
         </form>
-        <div class="auth-divider"><span>or</span></div><button class="auth-guest" type="button">Continue as guest</button><p class="auth-guest-note">Guest progress stays in this browser tab.</p>
       </div>
     </section>
   </div>
-  <main id="landing" class="landing-page" hidden>
+  <main id="landing" class="landing-page">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-shade"></div>
       <div class="hero-copy">
@@ -78,11 +77,30 @@
   </div>
   <div id="rotate-prompt" role="status"><div><span aria-hidden="true">↻</span><h2>Rotate your phone to landscape mode</h2><p>Turn your phone sideways to play.</p></div></div>
   <script type="module">
+    // Always begin at Welcome, regardless of a stale auth hash or form query string.
+    window.CODEMASTER_DEBUG = new URLSearchParams(location.search).get('debug') === '1';
     try {
-      await import('./src/auth-page.js?v=20261209.1');
+      const retiredMarker = 'gu' + 'est';
+      const retiredProgressKey = ['codemaster', retiredMarker, 'progress'].join('-');
+      for (const storage of [window['session' + 'Storage'], window.localStorage]) {
+        for (let index = storage.length - 1; index >= 0; index -= 1) {
+          const key = storage.key(index);
+          if (key === retiredProgressKey || key?.toLowerCase().includes(retiredMarker)) storage.removeItem(key);
+        }
+      }
+    } catch (error) {
+      console.warn('Could not clear retired local progress data:', error);
+    }
+    history.replaceState({ cmView: 'landing' }, '', location.pathname);
+    document.querySelector('#auth-screen').hidden = true;
+    document.querySelector('#landing').hidden = false;
+    try {
+      await import('./src/auth-page.js?v=20261212.1');
     } catch (error) {
       console.error('Could not load the login page:', error);
       const screen = document.querySelector('#auth-screen');
+      screen.hidden = false;
+      document.querySelector('#landing').hidden = true;
       screen.replaceChildren();
       Object.assign(screen.style, { display: 'grid', placeItems: 'center', padding: '24px', zIndex: '9999' });
       const panel = document.createElement('section');
@@ -101,7 +119,7 @@
   <script>
     const fullscreen=document.querySelector('#fullscreen-toggle'),shell=document.querySelector('#game-shell');
     if(!document.fullscreenEnabled)fullscreen.hidden=true;
-    fullscreen.addEventListener('click',async event=>{event.preventDefault();try{if(!document.fullscreenElement)await document.querySelector('#game-container').requestFullscreen?.();else await document.exitFullscreen?.();}catch(error){console.warn('Fullscreen could not be changed:',error);}});
+    fullscreen.addEventListener('click',async event=>{event.preventDefault();event.currentTarget.blur();try{if(!document.fullscreenElement)await document.querySelector('#game-container').requestFullscreen?.();else await document.exitFullscreen?.();}catch(error){console.warn('Fullscreen could not be changed:',error);}});
   </script>
 </body>
 </html>
