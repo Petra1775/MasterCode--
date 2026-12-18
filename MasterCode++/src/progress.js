@@ -16,6 +16,7 @@ export const freshProgress = () => ({
     completed: [], lifetimeCompleted: [], inventory: ['Serunai'], badges: [],
     quizScores: [], codingSubmissions: [], metRajaAbdullah: false,
     kijang: false, kijangGifted: false, kijangGiven: false, melurGiven: false, bungaGiven: false, ticketPurchased: false,
+    rajaGift: false, hintsBought: {}, hintsUsed: 0, miniBest: 0, miniRounds: 0,
     muted: false, q17: 0, q21: 0, qf: 0, gameComplete: false,
     quizAttempt: null, codingRun: null, startedAt: null, completedAt: null, codingStep: 0
 });
@@ -152,9 +153,11 @@ export async function resetPassword(email) {
 
 export async function signOut() {
     const client = await getSupabase();
-    if (!client) return;
+    if (!client) throw new Error('The account service is unavailable. Please try again.');
+    const authStorageKey = client.auth.storageKey;
     const { error } = await client.auth.signOut();
     if (error) throw error;
+    try { if (authStorageKey) localStorage.removeItem(authStorageKey); } catch {}
 }
 
 export async function updateAccount(attributes) {
@@ -170,4 +173,19 @@ export async function currentUser() {
     if (!client) return null;
     const { data: { session } } = await client.auth.getSession();
     return session?.user || null;
+}
+
+export async function deleteCurrentAccount() {
+    const client = await getSupabase();
+    if (!client) throw new Error('Account service is unavailable.');
+    const { data: { session } } = await client.auth.getSession();
+    const user = session?.user;
+    if (!user) throw new Error('Please log in again and try once more.');
+    const { error } = await client.rpc('delete_my_account');
+    if (error) throw error;
+    try { localStorage.removeItem(accountStorageKey(user.id)); } catch {}
+    const authStorageKey = client.auth.storageKey;
+    try { await client.auth.signOut({ scope: 'local' }); } catch {}
+    try { if (authStorageKey) localStorage.removeItem(authStorageKey); } catch {}
+    return true;
 }

@@ -1,4 +1,5 @@
 import { element, iconSvg, openPanel, panelButton } from '../ui/overlay.js';
+import { openClickTheCoin } from '../minigame.js';
 import { BADGES, isEarned } from '../badges.js';
 import { ITEMS, hasItem, normalizeItemName } from '../items.js';
 
@@ -40,7 +41,7 @@ function card(title, className) {
 export function drawProgress(scene) {
     const panel = openPanel(scene, {
         title: 'Your progress',
-        subtitle: 'Coins, experience, quest steps and story item status.',
+        subtitle: 'Modular programming and functions · Coins, experience, quest steps and story items.',
         closeLabel: '← Back',
         onClose: () => scene.returnFromProgress()
     });
@@ -48,7 +49,7 @@ export function drawProgress(scene) {
     logItemDiagnostics(progress);
     const completedKeys = [...new Set([...(progress.lifetimeCompleted || []), ...(progress.completed || [])])];
     const completed = ['pakYong', 'bunga', 'kijang', 'ayutthaya', 'tribute', 'rescue', 'melurGiven'].filter(key => completedKeys.includes(key)).length;
-    const stats = element('div', 'cm-grid cm-grid--four');
+    const stats = element('div', 'cm-grid cm-grid--six');
     const addStat = (label, value, icon = null) => {
         const stat = element('article', 'cm-stat');
         stat.append(element('span', 'cm-stat__label', label));
@@ -57,8 +58,9 @@ export function drawProgress(scene) {
         else stat.append(amount);
         return stat;
     };
-    stats.append(addStat('Coins', String(progress.coins ?? 0), 'coin'));
+    const coinsStat=addStat('Coins', String(progress.coins ?? 0), 'coin');coinsStat.dataset.progressStat='coins';stats.append(coinsStat);
     stats.append(addStat('Experience', `${progress.xp ?? 0} XP`));
+    stats.append(addStat('Hints used', String(progress.hintsUsed ?? 0)));
     const hearts = addStat('Hearts', `${progress.hearts ?? 0} / 3`);
     const heartIcons = element('div', 'cm-stat__icons');
     for (let i = 0; i < 3; i++) {
@@ -66,7 +68,9 @@ export function drawProgress(scene) {
     }
     hearts.append(heartIcons); stats.append(hearts);
     stats.append(addStat('Mission steps', `${completed} / 7`));
+    const miniBestStat=addStat('Click the Coin best', String(progress.miniBest || 0));miniBestStat.dataset.progressStat='mini-best';stats.append(miniBestStat);
     panel.body.append(stats);
+    panel.body.append(panelButton('Play Click the Coin', () => openClickTheCoin(scene), 'primary'));
 
     const progressBar = element('div', 'cm-progress');
     const segments = element('div', 'cm-progress__segments');
@@ -110,16 +114,29 @@ export function drawProgress(scene) {
         badgeGrid.append(badge);
     });
     badgeSection.append(badgeGrid); panel.body.append(badgeSection);
+
+    const leaderboardSection = element('section', 'cm-panel-section');
+    leaderboardSection.append(element('h2', '', 'Fastest Finishers'));
+    leaderboardSection.append(element('p', 'cm-muted', 'Compare your best rescue time with other players.'));
+    leaderboardSection.append(panelButton('View leaderboard', () => {
+        panel.close();
+        scene.openLeaderboard();
+    }, 'primary'));
+    panel.body.append(leaderboardSection);
 }
 
 export function drawGuide(scene) {
-    const panel = openPanel(scene, { title: 'How to play', subtitle: 'A quick guide to moving through the story and its challenges.', closeLabel: '← Home', onClose: () => scene.show(3) });
+    const panel = openPanel(scene, { title: 'How to play', subtitle: 'Learn modular programming and functions as you move through the story.', closeLabel: '← Home', onClose: () => scene.show(3) });
     const instructions = [
+        ['quiz', 'Learning topic', 'Study modular programming, function types, library and user-defined functions, by-value parameters, and variable scope.'],
         ['move', 'Move', 'Use the arrow keys or WASD. On a touch screen, use the on-screen D-pad.'],
         ['interact', 'Interact', 'Walk near a door, character or object and press E (or the E button on touch) when the prompt appears.'],
         ['quiz', 'Quizzes', 'Choose an answer. A correct answer earns coins or story items; a wrong answer costs a heart.'],
-        ['code', 'Pointer challenge', 'Type C++ code to complete each task. Use the hints if you get stuck.'],
+        ['lightbulb', 'Quiz hints', 'Hints: spend 5 coins to get a hint during quizzes. Each question hint can be bought once and viewed again for free.'],
+        ['coin', 'Click the Coin', 'Click the Coin: play unlimited rounds to earn coins for hints.'],
+        ['code', 'Function challenge', 'Write C++ functions to complete each task. Use the hints if you get stuck.'],
         ['progress', 'Progress', 'Press P to see your coins, XP, items and badges.'],
+        ['leaderboard', 'Leaderboard', 'Press L to compare the fastest rescue times.'],
         ['mission', 'Main Mission', 'Press C to follow the quest: Pak Yong, Tok Wak, the village shop, Ayutthaya, King Narai, then Princess Saadong. Give her the Bunga Melur to finish.']
     ];
     const grid = element('div', 'cm-grid cm-grid--three');
@@ -131,7 +148,7 @@ export function drawGuide(scene) {
     panel.body.append(grid);
     const shortcuts = element('div', 'cm-shortcuts');
     shortcuts.append(element('strong', '', 'Keyboard shortcuts'));
-    [['Arrow keys / WASD', 'move'], ['E', 'interact'], ['C', 'mission'], ['P', 'progress'], ['Esc', 'menu']].forEach(([key, action]) => {
+    [['Arrow keys / WASD', 'move'], ['E', 'interact'], ['C', 'mission'], ['P', 'progress'], ['L', 'leaderboard'], ['Esc', 'menu']].forEach(([key, action]) => {
         shortcuts.append(element('span', 'cm-key', `${key}: ${action}`));
     });
     panel.body.append(shortcuts);
@@ -139,7 +156,7 @@ export function drawGuide(scene) {
 }
 
 export function drawProfile(scene) {
-    const panel = openPanel(scene, { title: 'Your profile', subtitle: 'Account details linked to your adventure.', closeLabel: '← Home', onClose: () => scene.show(3) });
+    const panel = openPanel(scene, { title: 'Your profile', subtitle: 'Your account for the modular programming and functions adventure.', closeLabel: '← Home', onClose: () => scene.show(3) });
     const layout = element('div', 'cm-profile');
     const photo = element('div', 'cm-profile-photo');
     const image = element('img'); image.src = 'assets/photocard-optimized.png'; image.alt = 'CodeMaster++ player photocard'; image.width = 427; image.height = 640; image.loading = 'eager';

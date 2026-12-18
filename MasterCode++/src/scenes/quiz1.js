@@ -1,13 +1,13 @@
 export const QUIZZES = {
     1: [
-        { q: 'What does a pointer store?', choices: ['A memory address', 'A whole program', 'Only text'], answer: 0 },
-        { q: 'Which operator gets a variable address?', choices: ['*', '&', '%'], answer: 1 },
-        { q: 'Which declaration makes an integer pointer?', choices: ['int p;', 'int* p;', 'pointer int p;'], answer: 1 }
+        { q: 'What is a function?', choices: ['A collection of statements that performs a task', 'A variable that stores text', 'A type of loop'], answer: 0 },
+        { q: 'Which line declares a function with no return value?', choices: ['void greet();', 'greet();', 'return greet;'], answer: 0 },
+        { q: 'Which line calls the function greet?', choices: ['void greet();', 'greet();', 'void greet() {'], answer: 1 }
     ],
     2: [
-        { q: 'Given int score = 12; int* p = &score; what is *p?', choices: ['The address of p', '12', 'A null pointer'], answer: 1 },
-        { q: 'What is a safe initial value for a pointer with no target?', choices: ['nullptr', '0.5', '&nullptr'], answer: 0 },
-        { q: 'What does *ptr do in an expression?', choices: ['Dereferences ptr', 'Finds a variable name', 'Creates a reference'], answer: 0 }
+        { q: 'What does a function parameter receive?', choices: ['A value passed by the function call', 'The function name', 'A header file'], answer: 0 },
+        { q: 'Which keyword sends a value back to the caller?', choices: ['return', 'send', 'output'], answer: 0 },
+        { q: 'A variable declared inside a function is usually…', choices: ['local to that function', 'global to every function', 'a parameter'], answer: 0 }
     ]
 };
 

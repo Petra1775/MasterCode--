@@ -1,7 +1,5 @@
-// Paste your Supabase project values here, or populate them in your hosting environment.
-// Keep the anon key public; never put a service-role key in browser code.
-export const SUPABASE_URL = 'https://bfebssonsrirjwyjjfcb.supabase.co';
-export const SUPABASE_ANON_KEY = 'sb_publishable_bjLoEPShOFEKLgT1Qmncuw_iLMrmU-6';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+export { SUPABASE_URL, SUPABASE_ANON_KEY };
 
 let clientPromise;
 let clientLoadError = null;

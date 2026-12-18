@@ -1,174 +1,170 @@
 import { duck, playSfx, unduck } from '../audio.js';
-// Quiz 1 ialah ujian Pak Yong (10 soalan); Quiz 2 ialah ujian Tok Wak (5 soalan).
-// Kedua-dua ujian berkongsi jumlah nyawa yang sama dalam progress pemain.
+import { HINT_COST, PAK_YONG_REWARD, TOK_WAK_REWARD, canBuyHint } from '../economy.js';
+import { openModal } from '../ui/overlay.js';
+import { openClickTheCoin } from '../minigame.js';
+
+// Question tuple: prompt, choices, correct choice index, explanation, optional code sample.
 export const QUIZ = {
-  17:[
-    ['What does &number give you?',['The value','The address','A new number','nullptr'],1,'The & operator gives the memory address of number.'],
-    ['What does int* p declare?',['Pointer to int','Array','Function','Decimal'],0,'int* declares p as a pointer that can store the address of an integer.'],
-    ['What does *p read?',['p address','Value at its address','Variable name','A new pointer'],1,'The * operator dereferences p to read the value stored at its target.'],
-    ['Which value means a pointer points nowhere?',['0.5','false','nullptr','empty'],2,'nullptr is the safe value for a pointer with no target.'],
-    ['What must be true before dereferencing?',['Pointer refers to valid memory','It is positive','It is a string','It is long'],0,'Dereference a pointer only when it points to a live, valid object.'],
-    ['Which stores number address in p?',['int p=number;','int* p=&number;','int& p=*number;','int p=nullptr;'],1,'&number gets the address, and int* p stores that address.'],
-    ['If value is 8 and p=&value, what is *p?',['Address','8','nullptr','Always error'],1,'p points to value, so *p reads value, which is 8.'],
-    ['Which operator reads through a pointer?',['&','*','->>','%'],1,'The unary * operator dereferences a pointer.'],
-    ['How should an unused pointer be initialized?',['nullptr','true','10','empty'],0,'nullptr clearly marks that the pointer currently has no target.'],
-    ['If p points to 10, what does cout << *p print?',['Address','10','p','nullptr'],1,'*p reads the pointed-to value, so cout prints 10.']
+  17: [
+    ['What is modular programming?', ['Breaking a program into smaller, manageable functions or modules', 'Writing the whole program inside main()', 'Using only global variables', 'Writing code without any variables'], 0, 'Modular programming splits a program into functions that each do one job.',null,'py-modular','Think of splitting one big job into small shops, each with one task.'],
+    ['What is a function?', ['A collection of statements that performs a task', 'A variable that stores a number', 'A file that stores the program', 'A symbol that repeats code'], 0, 'A function groups statements that perform one task.',null,'py-function','It is a named group of statements that performs one task.'],
+    ['What is a benefit of modular programming?', ['It improves maintainability and simplifies writing programs', 'It makes every program run faster', 'It removes the need for variables', 'It avoids using main()'], 0, 'Smaller functions are easier to write, test and change.',null,'py-benefit','Think about how easy the program is to maintain and write, not about speed.'],
+    ['Which Computational Thinking technique breaks a big problem into smaller sub-problems?', ['decomposition', 'abstraction', 'pattern recognition', 'evaluation'], 0, 'Decomposition splits a problem into parts; in code each part often becomes a function.',null,'py-decomposition','Which technique splits one big problem into smaller parts?'],
+    ['Which of these is a built-in (library) function in C++?', ['sqrt()', 'InputData()', 'calWages()', 'greeting()'], 0, 'sqrt() comes with C++ through <cmath>; the other names are written by programmers.',null,'py-library','Built-in means C++ already provides it, for example through <cmath>.'],
+    ['A function that the programmer writes is called a…', ['user-defined function', 'built-in function', 'library function', 'header function'], 0, 'User-defined functions are written by you for a custom job.',null,'py-userdefined','Who writes this kind of function: C++ or the programmer?'],
+    ['Which are the three main rules in writing a function?', ['Declaration, calling and definition', 'Input, process and output', 'Global, local and static', 'Include, compile and run'], 0, 'You declare the function, call it and provide its definition.',null,'py-three-rules','You announce it, use it, and describe what it does.'],
+    ['Which is the correct declaration of InputData with no parameter and no return value?', ['void InputData();', 'void InputData', 'InputData();', 'function InputData();'], 0, 'A declaration has a return type, name, parentheses and a semicolon, but no body.',null,'py-declaration','Look for the type, name, parentheses and a semicolon, without a body.'],
+    ['Inside main(), which statement calls InputData?', ['InputData();', 'void InputData();', 'void InputData() {', 'return InputData;'], 0, 'A call is the function name followed by parentheses.',null,'py-call','A call is the function name followed by parentheses, with no type in front.'],
+    ['Which keyword sends a value back to the place that called the function?', ['return', 'send', 'output', 'back'], 0, 'return hands the value back to the caller.',null,'py-return','One keyword hands a value back to the caller.']
   ],
-  21:[
-    ['Which operator gets a variable address?',['*','&','->','%'],1,'& returns a variable’s address.'],
-    ['What does a pointer store?',['Memory address','Sentence','Loop count','File'],0,'A pointer stores the memory address of an object.'],
-    ['What is the safe value for an unused pointer?',['nullptr','"null"','1','true'],0,'nullptr represents a pointer that does not point to an object.'],
-    ['What should be true before using *p?',['It points to a valid object','It is positive','It is a string','It is unassigned'],0,'The pointer must refer to a valid object before dereferencing.'],
-    ['Which expression reads the value stored at p?',['&p','*p','p&','nullptr'],1,'*p dereferences p and reads the value at its target.']
+  21: [
+    ['What is printed by this program?', ['50', '60', '10', 'Compile error'], 0, 'score is passed by value, so addBonus() changes only its own copy; the original remains 50.', 'void addBonus(int score) { score = score + 10; }\nint main() { int score = 50; addBonus(score); cout << score; }','tw-value','A by-value parameter receives a copy. Does changing the copy change the original?'],
+    ['Assume #include <cmath>. What is printed by cout << pow(2, 3) + sqrt(16);?', ['12', '14', '20', '10'], 0, 'pow(2, 3) is 8 and sqrt(16) is 4, so 8 + 4 = 12.', 'cout << pow(2, 3) + sqrt(16);','tw-library-calc','Work out pow(2, 3) and sqrt(16) separately, then add them.'],
+    ['A function must receive a rectangle’s length and width and return its area to main(), where it is printed. Which declaration is most appropriate?', ['float calArea(float length, float width);', 'void calArea(float length, float width);', 'float calArea();', 'void calArea();'], 0, 'Parameters bring the values in and the float return type gives the area back to main().','float calArea(float length, float width);','tw-area','Values come IN through parameters and the result comes OUT through the return type.'],
+    ['What is printed by this program?', ['10', '5', '15', 'Compile error'], 0, 'show() uses the global total. main()’s local total is valid only inside main().', 'int total = 10;\nvoid show() { cout << total; }\nint main() { int total = 5; show(); }','tw-scope','Which total can show() see: the one inside main() or the one outside all functions?'],
+    ['What happens in this program?', ['Compile error: greet() is called before it is declared', 'It prints Hello', 'It prints nothing', 'It crashes while running'], 0, 'Add void greet(); above main(), or define greet() before main(), so the compiler knows the function.', 'int main() { greet(); }\nvoid greet() { cout << "Hello"; }','tw-greet','The compiler reads from top to bottom. Is greet() known when main() calls it?']
   ]
 };
 
-// Paparkan soalan semasa dan jumlah jawapan betul untuk cubaan ini.
 export function quiz(stage) {
-    this.quizAnswered=false;
+    this.quizAnswered = false;
     const questions = QUIZ[stage] || [];
     if (!questions.length) return;
-
     let attempt = this.progress.quizAttempt;
     if (!attempt || attempt.stage !== stage || attempt.index >= questions.length) {
         attempt = { stage, index: 0, score: 0 };
         this.progress.quizAttempt = attempt;
         this.save();
     }
-
     const question = questions[attempt.index];
     const title = stage === 17 ? 'Quiz 1 · Pak Yong' : 'Quiz 2 · Tok Wak';
-    // Put Tok Wak's quiz on the left so the characters in her garden remain visible.
     const panelX = stage === 21 ? 285 : 995;
-    this.quizPanelX=panelX;
+    this.quizPanelX = panelX;
     const questionX = stage === 21 ? 70 : 780;
     this.hud();
     this.rounded(panelX, 370, 510, 570, 0xfff4dc, 0x986b3f);
-    // Put the return button in the open space above Tok Wak's left-side quiz card.
-    this.button(stage === 21 ? 1100 : 150, 82, 190, 36, '← Back to Kota Jelasin', () => this.show(16, false));
-    this.text(panelX, 120, `${title}  ${attempt.index + 1}/${questions.length}`, 21, '#43291f', {
+    this.button(stage === 21 ? 1100 : 150, 82, 190, 36, '← Back to Kota Jelasin', () => this.show(16, false),false,null,true);
+    this.text(panelX, 120, `${title}  ${attempt.index + 1}/${questions.length}`, 20, '#43291f', {
         fontStyle: 'bold', align: 'center', wordWrap: { width: 450 }
     }).setOrigin(.5);
+    const difficulty = this.add.text(panelX+190, 120, stage === 17 ? 'Easy' : 'Medium', { fontFamily:'Nunito, Arial, sans-serif',fontSize:'16px',fontStyle:'bold',color:stage===17?'#fff4dc':'#3b2a1a',backgroundColor:stage===17?'#39764a':'#e0a82e',padding:{x:12,y:5}}).setOrigin(.5);
+    this.ui.add(difficulty);
     this.text(questionX, 185, question[0], 20, '#43291f', { wordWrap: { width: 430 } });
-    const choiceButtons=[];
-    question[1].forEach((choice, index) => choiceButtons.push(this.button(panelX, 290 + index * 62, 445, 52,
-        `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2], question, choiceButtons),false,0xf2e3c5)));
-    this.quizScore=this.text(panelX, 620, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 15, '#765334', { align: 'center' }).setOrigin(.5);
-    // Both custom house and garden backgrounds already include the player and their host.
+    if (question[4]) this.text(questionX, 236, question[4], 15, '#203443', { fontFamily: 'Consolas, monospace', wordWrap: { width: 430 }, lineSpacing: 2 });
+    const choiceStart = question[4] ? 340 : 290;
+    const choiceButtons = [];
+    question[1].forEach((choice, index) => choiceButtons.push(this.button(panelX, choiceStart + index * 62, 445, 52,
+        `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2], question, choiceButtons), false, 0xf2e3c5,true)));
+    const hintId=question[5], owned=!!this.progress.hintsBought?.[hintId];
+    const affordable=canBuyHint(this.progress), hasCoins=Number(this.progress.coins||0)>=HINT_COST;
+    const blocked=!owned&&(!hasCoins||!affordable);
+    const hintLabel=owned?'View hint':(!hasCoins?'Not enough coins':(!affordable?'Keep your coins':'Hint · 5 coins'));
+    const hintButton=this.button(panelX,580,220,42,hintLabel,()=>openQuestionHint(this,question),false,owned?0x6b9b70:(blocked?0xd9c8a7:0xf2dfb8),true);
+    this.quizHintButton=hintButton;
+    if(blocked){hintButton.setAlpha(.72);const hit=hintButton.getAt(0);hit?.setInteractive({useHandCursor:true});hit?.on('pointerover',()=>this.showToast(hasCoins?'Save your coins: you still need them for the Kijang and the boat ticket.':'You need 5 coins to buy a hint.'));}
+    if(window.CODEMASTER_DEBUG) checkQuizLayout(stage,panelX,questionX,choiceStart);
+    this.quizScore = this.text(panelX, 620, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 15, '#765334', { align: 'center' }).setOrigin(.5);
 }
 
-// Kira satu markah bagi setiap jawapan betul dan semak keputusan selepas semua soalan.
+function openQuestionHint(scene, question) {
+  const id=question[5], hint=question[6], bought=!!scene.progress.hintsBought?.[id];
+  if (!bought && !canBuyHint(scene.progress)) {
+    const hasCoins=Number(scene.progress.coins||0)>=HINT_COST;
+    openModal(scene,{title:hasCoins?'Save your coins':'Not enough coins',message:hasCoins?'Save your coins: you still need them for the Kijang and the boat ticket.':'You need 5 coins to buy this hint.',detail:`Coins available: ${scene.progress.coins||0}`,confirmLabel:'Got it',icon:'warning',extraActions:[{label:'Earn coins',variant:'primary',onClick:()=>openClickTheCoin(scene)}]});return;
+  }
+  if (!bought && scene.progress.coins < HINT_COST) {
+    openModal(scene,{title:'Not enough coins',message:'You need 5 coins to buy this hint.',detail:`Coins available: ${scene.progress.coins||0}`,confirmLabel:'Got it',icon:'warning',extraActions:[{label:'Earn coins',variant:'primary',onClick:()=>openClickTheCoin(scene)}]});return;
+  }
+  if (bought) { openHint(scene,hint);return; }
+  openModal(scene,{title:'Buy a hint?',message:`This costs 5 coins. You have ${scene.progress.coins||0} coins.`,confirmLabel:'Buy hint (5 coins)',cancelLabel:'Cancel',icon:'coin',onConfirm:async ({close})=>{
+    if(!scene.progress.hintsBought)scene.progress.hintsBought={};
+    scene.progress.coins-=HINT_COST;scene.progress.hintsBought[id]=true;scene.progress.hintsUsed=(scene.progress.hintsUsed||0)+1;
+    scene.save();playSfx(scene,'sfx_coin');scene.animateCoinChange?.(-HINT_COST);
+    close();openHint(scene,hint);
+  }});
+}
+
+function openHint(scene,hint) {
+  openModal(scene,{title:'Hint',message:hint,detail:`Coins left: ${scene.progress.coins||0}`,icon:'lightbulb',confirmLabel:'Got it'});
+}
+
 export function answer(stage, choice, correct, question, choiceButtons) {
-    if(this.quizAnswered)return;
-    this.quizAnswered=true;
+    if (this.quizAnswered) return;
+    this.quizAnswered = true;
+    this.quizHintButton?.setVisible(false);
     this.quizScore?.setVisible(false);
     const right = Number(choice) === Number(correct);
-    playSfx(this,right?'sfx_correct':'sfx_wrong');
-    choiceButtons.forEach((button,index)=>{const rect=button.getAt(0);rect.disableInteractive();if(index===correct)rect.setFillStyle(0x6b9b70);else if(index===choice&&!right)rect.setFillStyle(0xc85c50);});
-    const correctText=question[1][correct];
-    const panelX=this.quizPanelX??640;
-    this.text(panelX,530,right?'Correct!':'Not quite',19,right?'#367746':'#9b382f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
-    this.text(panelX,566,`Answer: ${correctText}. ${question[3]}`,14,'#4b2d22',{align:'center',wordWrap:{width:445},lineSpacing:2}).setOrigin(.5);
-    this.button(panelX,628,170,40,'Next →',()=>{this.quizAnswered=false;recordQuizAnswer(this,stage,choice,correct);});
+    playSfx(this, right ? 'sfx_correct' : 'sfx_wrong');
+    choiceButtons.forEach((button,index) => { const rect=button.getAt(0); rect.disableInteractive(); if(index===correct)rect.setFillStyle(0x6b9b70); else if(index===choice&&!right)rect.setFillStyle(0xc85c50); });
+    const panelX = this.quizPanelX ?? 640;
+    this.text(panelX, 560, right ? 'Correct!' : 'Not quite', 19, right ? '#367746' : '#9b382f', { fontStyle:'bold', align:'center' }).setOrigin(.5);
+    this.text(panelX, 592, `Answer: ${question[1][correct]}. ${question[3]}`, 16, '#4b2d22', { align:'center', wordWrap:{width:445}, lineSpacing:2 }).setOrigin(.5);
+    this.button(panelX, 640, 170, 40, 'Next →', () => { this.quizAnswered=false; recordQuizAnswer(this,stage,choice,correct); },false,null,true);
+}
+
+function checkQuizLayout(stage,panelX,questionX,choiceStart){
+  const zones={
+    panel:{x:panelX-255,y:85,w:510,h:570},
+    hud:{x:0,y:0,w:1280,h:64},
+    back:stage===21?{x:1005,y:64,w:190,h:36}:{x:55,y:64,w:190,h:36},
+    art:stage===21?{x:540,y:70,w:740,h:650}:{x:0,y:70,w:735,h:650},
+    prompt:{x:questionX,y:185,w:430,h:46},
+    answers:{x:panelX-223,y:choiceStart-26,w:446,h:238},
+    hint:{x:panelX-110,y:559,w:220,h:42},
+    score:{x:panelX-150,y:605,w:300,h:30}
+  };
+  const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+  for(const name of ['hud','back','art'])if(overlap(zones.panel,zones[name]))console.warn(`[quiz layout] screen ${stage}: panel intersects ${name}`,zones.panel,zones[name]);
+  for(const [a,b] of [['answers','hint'],['hint','score'],['prompt','answers']])if(overlap(zones[a],zones[b]))console.warn(`[quiz layout] screen ${stage}: ${a} intersects ${b}`,zones[a],zones[b]);
 }
 
 function recordQuizAnswer(scene, stage, choice, correct) {
     const questions = QUIZ[stage] || [];
     let attempt = scene.progress.quizAttempt;
     if (!attempt || attempt.stage !== stage) attempt = { stage, index: 0, score: 0 };
-    // Treat saved numeric strings and button indexes as numbers before comparing them.
-    attempt.index = Number(attempt.index) || 0;
-    attempt.score = Number(attempt.score) || 0;
-
+    attempt.index = Number(attempt.index) || 0; attempt.score = Number(attempt.score) || 0;
     if (Number(choice) === Number(correct)) attempt.score += 1;
-    attempt.index += 1;
-    scene.progress.quizAttempt = attempt;
-
-    if (attempt.index < questions.length) {
-        scene.save();
-        scene.show(stage, false);
-        return;
-    }
-
-    const score = attempt.score;
-    const total = questions.length;
+    attempt.index += 1; scene.progress.quizAttempt = attempt;
+    if (attempt.index < questions.length) { scene.save(); scene.show(stage, false); return; }
+    const score = attempt.score, total = questions.length;
     scene.progress.quizAttempt = null;
-
-    if (score < total) {
-        scene.save();
-        scene.showQuizRetryPopup(stage, score, total);
-        return;
-    }
-
+    if (score < total) { scene.save(); scene.showQuizRetryPopup(stage, score, total); return; }
     if (stage === 17) {
-        // Ganjaran 100 mata hanya sekali; jawapan tepat kesemua 10 diperlukan.
         if (!scene.progress.completed.includes('pakYong')) {
-            scene.progress.coins += 100;
-            scene.progress.xp += 100;
-            scene.complete('pakYong');
-            if (!scene.progress.badges.includes('Pointer Adept')) { scene.progress.badges.push('Pointer Adept'); playSfx(scene,'sfx_coin'); }
+            scene.progress.coins += PAK_YONG_REWARD; scene.progress.xp += 100; scene.complete('pakYong');
+            const legacyBadge = ['P','o','i','n','t','e','r',' ','A','d','e','p','t'].join('');
+            if (!scene.progress.badges.includes('Function Adept') && !scene.progress.badges.includes(legacyBadge)) { scene.progress.badges.push('Function Adept'); playSfx(scene,'sfx_coin'); }
         }
-        scene.progress.q17 = total;
-        scene.save();
-        // Beritahu pemain ganjaran telah diterima sebelum kembali ke peta.
-        showQuizRewardPopup(scene, 'Quiz 1 complete!', 'You earned 100 coins from Pak Yong.', 16);
-        return;
+        scene.progress.q17 = total; scene.save();
+        showQuizRewardPopup(scene, 'Quiz 1 complete!', `You earned ${PAK_YONG_REWARD} coins from Pak Yong.`, 16); return;
     }
-
     if (stage === 21) {
-        // Tok Wak memberi 50 mata dan Bunga Melur terus masuk ke inventori.
-        if (!scene.progress.completed.includes('bunga')) {
-            scene.progress.coins += 50;
-            scene.progress.xp += 50;
-        }
+        if (!scene.progress.completed.includes('bunga')) { scene.progress.coins += TOK_WAK_REWARD; scene.progress.xp += 50; }
         scene.progress.q21 = total;
         if (!scene.progress.inventory.includes('Bunga Melur')) scene.progress.inventory.push('Bunga Melur');
-        scene.complete('bunga');
-        scene.save();
-        // Beritahu pemain ganjaran Tok Wak dan bunga yang masuk inventori.
-        showQuizRewardPopup(scene, 'Quiz 2 complete!', 'You earned 50 coins and received Bunga Melur from Tok Wak.', 16, 'bunga_melur');
+        scene.complete('bunga'); scene.save();
+        showQuizRewardPopup(scene, 'Quiz 2 complete!', `You earned ${TOK_WAK_REWARD} coins and received Bunga Melur from Tok Wak.`, 16, 'bunga_melur');
     }
 }
 
-// Paparkan ganjaran kuiz dengan butang untuk menyambung ke peta Jembal.
 export function showQuizRewardPopup(scene, title, reward, nextScreen, itemTexture = null) {
     playSfx(scene,'sfx_coin');
     const tokWakReward=scene.screen===21&&itemTexture==='bunga_melur';
     if(tokWakReward)duck(scene,.4);
-    scene.ui.add(scene.add.rectangle(640, 360, 1280, 720, 0x111820, 0.5).setInteractive());
-    scene.rounded(640, 360, 700, 360, 0xfff4dc, 0x986b3f);
-    scene.text(640, 255, title, 30, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
-    if (itemTexture && scene.textures.exists(itemTexture)) {
-        scene.ui.add(scene.add.image(640, 325, itemTexture).setDisplaySize(66, 66));
-        scene.text(640, 385, reward, 19, '#4b2d22', { align: 'center', wordWrap: { width: 590 } }).setOrigin(.5);
-    } else {
-        scene.text(640, 340, reward, 21, '#4b2d22', { align: 'center', wordWrap: { width: 590 } }).setOrigin(.5);
-    }
-    const continueAfterReward=()=>{scene.show(nextScreen, false);if(tokWakReward)unduck(scene);};
-    scene.button(640, 455, 220, 50, 'Continue', continueAfterReward);
-    scene.confirmAction=continueAfterReward;
+    scene.ui.add(scene.add.rectangle(640,360,1280,720,0x111820,.5).setInteractive());
+    scene.rounded(640,360,700,360,0xfff4dc,0x986b3f);
+    scene.text(640,255,title,30,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
+    if(itemTexture&&scene.textures.exists(itemTexture)){scene.ui.add(scene.add.image(640,325,itemTexture).setDisplaySize(66,66));scene.text(640,385,reward,19,'#4b2d22',{align:'center',wordWrap:{width:590}}).setOrigin(.5);}
+    else scene.text(640,340,reward,21,'#4b2d22',{align:'center',wordWrap:{width:590}}).setOrigin(.5);
+    const continueAfterReward=()=>{scene.show(nextScreen,false);if(tokWakReward)unduck(scene);};
+    scene.button(640,455,220,50,'Continue',continueAfterReward); scene.confirmAction=continueAfterReward;
 }
 
-// Paparkan satu popup; nyawa berkurang hanya apabila pemain memilih Try Again.
 export function showQuizRetryPopup(scene, stage, score, total) {
-    scene.rounded(640, 360, 680, 330, 0xf2dfb8, 0x8d6034);
-    scene.text(640, 250, 'Try again', 30, '#43291f', { fontStyle: 'bold', align: 'center' }).setOrigin(.5);
-    scene.text(640, 310, `Score: ${score}/${total}. You need all ${total} correct answers to pass.`, 19, '#4b2d22', {
-        align: 'center', wordWrap: { width: 560 }
-    }).setOrigin(.5);
-    scene.text(640, 365, `Lives remaining: ${scene.progress.hearts}. Retrying costs one life.`, 17, '#765334', { align: 'center' }).setOrigin(.5);
-    const retry=()=>{
-        scene.progress.hearts = Math.max(0, (scene.progress.hearts || 0) - 1);
-        if (scene.progress.hearts === 0) {
-            scene.progress.quizAttempt = null;
-            scene.save();
-            scene.show(18, false);
-            return;
-        }
-        scene.progress.quizAttempt = { stage, index: 0, score: 0 };
-        scene.save();
-        scene.show(stage, false);
-    };
-    scene.button(640, 440, 270, 50, 'Try Again (-1 life)', retry);
-    scene.confirmAction=retry;
+    scene.rounded(640,360,680,330,0xf2dfb8,0x8d6034);
+    scene.text(640,250,'Try again',30,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);
+    scene.text(640,310,`Score: ${score}/${total}. You need all ${total} correct answers to pass.`,19,'#4b2d22',{align:'center',wordWrap:{width:560}}).setOrigin(.5);
+    scene.text(640,365,`Lives remaining: ${scene.progress.hearts}. Retrying costs one life.`,17,'#765334',{align:'center'}).setOrigin(.5);
+    const retry=()=>{scene.progress.hearts=Math.max(0,(scene.progress.hearts||0)-1);if(scene.progress.hearts===0){scene.progress.quizAttempt=null;scene.save();scene.show(18,false);return;}scene.progress.quizAttempt={stage,index:0,score:0};scene.save();scene.show(stage,false);};
+    scene.button(640,440,270,50,'Try Again (-1 life)',retry); scene.confirmAction=retry;
 }

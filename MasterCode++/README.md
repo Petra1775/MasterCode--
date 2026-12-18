@@ -1,6 +1,6 @@
 # CodeMaster++
 
-CodeMaster++ is a browser-based Phaser adventure for learning C++ pointers. Explore Kota Jelasin and Ayutthaya, complete quizzes, collect story items, and rescue Princess Saadong.
+CodeMaster++ is a browser-based Phaser adventure for learning modular programming and C++ functions. Explore Kota Jelasin and Ayutthaya, complete quizzes, collect story items, and rescue Princess Saadong.
 
 The lightweight account page loads before Phaser. Sign in or create an account to play; a valid existing account session continues directly to the game. The game is designed for landscape play on phones and tablets and offers a fullscreen control where the browser supports it.
 
@@ -50,20 +50,31 @@ This is a static HTML/JavaScript project, not a Next.js app.
 - **Enter** or click **Continue:** advance dialogue.
 - **C:** open the Raja Abdullah mission checklist.
 - **P** or **Progress:** open progress and inventory.
+- **L:** open the Fastest Finishers leaderboard.
 - **Esc:** return to the main menu.
 
 ## Adventure flow
 
 1. Start at home, leave through the hallway, and follow the Hulubalang to meet Raja Abdullah.
-2. Visit Pak Yong and answer all 10 pointer questions correctly to earn 100 coins and XP.
-3. Visit Tok Wak’s Garden and answer all 5 questions correctly to obtain Bunga Melur and earn 50 coins.
+2. Visit Pak Yong and answer all 10 function questions correctly to earn 100 coins and XP.
+3. Visit Tok Wak’s Garden and answer all 5 questions correctly to obtain Bunga Melur and earn 75 coins.
 4. Buy a Kijang at the village shop for 135 coins.
 5. Buy a boat ticket for 15 coins at Kota Jelasin Harbor and travel to Ayutthaya.
 6. Go through Ayutthaya Harbor and the Siam Palace. Offer the Kijang to King Narai as tribute.
-7. Complete the pointer coding challenge to defeat King Narai, then collect the Cucuk Sanggul and reach Princess Saadong.
+7. Complete the function coding challenge to defeat King Narai, then collect the Cucuk Sanggul and reach Princess Saadong.
 8. Give the Bunga Melur to Princess Saadong to complete the adventure.
 
 The quizzes share the player's lives. Retrying after a failed quiz or coding challenge costs one life. A run begins with three lives.
+
+Each quiz question offers a hint for 5 coins. A hint can be bought once per question and viewed again for free. The 50-coin gift from Raja Abdullah and quiz rewards leave 75 coins after the Kijang and boat ticket are paid, enough for all 15 question hints.
+
+## Delete account setup
+
+Run `supabase/delete_account.sql` in the Supabase SQL Editor. The function deletes the signed-in account; the game progress, quiz attempts and leaderboard rows use cascading user references. The game asks for confirmation before calling the function.
+
+## Course context
+
+The learning content covers modular programming, types of functions, built-in and library functions, writing user-defined functions, parameters passed by value, variable scope, and common mistakes.
 
 ## Start Adventure and saved progress
 
@@ -79,6 +90,34 @@ The game uses the project URL and publishable (anon) key in `src/supabase.js` fo
 4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Turn off **Confirm email** if new accounts should be accepted without email verification.
 
 The browser loads the Supabase JavaScript SDK from a CDN, so account sign-in requires an internet connection. If the SDK or network is unavailable, the account page displays a connection message and the game remains locked until the player can sign in.
+
+### Fastest Finishers leaderboard
+
+The leaderboard lists only `game_runs` records with status `finished`. In the Supabase Dashboard, open **SQL Editor → New query**, paste the contents of `supabase/leaderboard.sql`, and click **Run**. If setting up the whole project from scratch, run `supabase-schema.sql` instead; it includes the leaderboard SQL after the account-progress schema. The browser can read a player's own results and call the approved functions, but it has no direct permission to insert, update, or delete run records.
+
+## Leaderboard setup
+
+1. In the Supabase Dashboard, open **SQL Editor → New query**.
+2. Open `supabase/leaderboard.sql`, copy the whole file into the SQL Editor, and click **Run**. The script is safe to re-run and asks PostgREST to reload its schema cache at the end.
+3. Verify that all six RPC functions exist by running this query in the SQL Editor. It should return `finish_run`, `get_leaderboard`, `get_my_rank`, `get_top3`, `run_heartbeat`, and `start_run` with their argument names:
+
+   ```sql
+   select p.proname as function_name,
+          pg_get_function_identity_arguments(p.oid) as arguments
+   from pg_proc as p
+   join pg_namespace as n on n.oid = p.pronamespace
+   where n.nspname = 'public'
+     and p.proname in ('get_leaderboard', 'get_my_rank', 'get_top3', 'start_run', 'run_heartbeat', 'finish_run')
+   order by p.proname;
+   ```
+
+4. Open the game while signed in. Add `?debug=1` to the page URL to see leaderboard RPC names, row counts, and full error details in the browser console. If the leaderboard is not configured, the home card shows a setup or connection message and a **Retry** control.
+
+The Welcome page calls only `get_top3()` anonymously, so it can display the three fastest finishers without exposing the full table. To mask leaderboard names, open `get_top3()` in `supabase/leaderboard.sql` (and the matching function in `supabase-schema.sql`), change `v_mask_names boolean := false` to `true`, then run the updated function definition in the SQL Editor. Masking returns the first three characters (or first character for short names) followed by `***`.
+
+Signed-in players can open the full board from the Home screen, Progress, or by pressing **L**. The board offers all-time and last-seven-days results. Runs are timed by server heartbeats while the game is visible and online; a result is accepted after at least three active minutes. To include legacy accounts whose saved progress already has `gameComplete: true`, open [`supabase/backfill_runs.sql`](supabase/backfill_runs.sql) in the SQL Editor. Review and run its SELECT preview first, then run the INSERT query. It reads `gameComplete`, `startedAt`, `completedAt`, `username`, `xp`, `coins`, and `hearts` from `game_progress.progress`, and skips anyone who already has a finished run. Backfilled time is estimated from the saved start and completion timestamps, so it may include time when the player was inactive. The `finish_run` minimum is set in one place as `v_min_seconds := 180`; change it to `20` only for testing, then run the updated function definition in the SQL Editor.
+
+The Congratulations screen shows the official time, rank, and whether the time is a new personal best. If a submission fails, use **Retry** or reopen the leaderboard; the game keeps the result pending in the account progress until it can retry.
 
 ## Optional audio compression
 
@@ -103,7 +142,8 @@ ffmpeg -i "input.mp3" -t 90 -ac 1 -ar 32000 -b:a 64k "output-loop.mp3"
 - `src/main.js` – Phaser game setup.
 - `src/scenes/Start.js` – menus, story scenes, maps, dialogue, and navigation.
 - `src/scenes/quiz1.js` and `src/scenes/quiz2.js` – quiz question sets and scoring.
-- `src/scenes/coding_challenge.js` – timed pointer coding tasks.
+- `src/economy.js` – quiz hint prices, rewards, and the coin-safety check.
+- `src/scenes/coding_challenge.js` – function coding tasks.
 - `src/scenes/Profile.js` – progress, guide, and profile screens.
 - `src/scenes/achievement.js` – completion screen and milestone badges.
 - `assets/` – backgrounds, character art, items, badges, and audio.

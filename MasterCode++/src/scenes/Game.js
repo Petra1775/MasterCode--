@@ -40,7 +40,7 @@ export class Game extends Phaser.Scene {
 
         this.landmarks = [];
         if (this.progress.level === 1) {
-            this.addLandmark(280, 365, '🏪', 'Pointer Shop', 'shop');
+            this.addLandmark(280, 365, '🏪', 'Village Shop', 'shop');
             this.addLandmark(930, 230, '🦌', this.progress.kijang ? 'Kijang' : 'Kijang Trader', 'deer');
             this.addLandmark(1030, 525, '🌿', 'Road to Haunted Garden', 'road');
             this.add.text(775, 126, 'Riverside village', { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '22px', color: '#fff4d5', stroke: '#273321', strokeThickness: 4 }).setDepth(-2);
@@ -133,7 +133,7 @@ export class Game extends Phaser.Scene {
 
     buyKijang() {
         if (this.progress.kijang) return this.message('Your kijang is ready', 'Your ride can take you to the Haunted Garden.');
-        if (!this.progress.completed.includes(1)) return this.message('Kijang Trader', 'Complete the pointer quiz at the shop to earn coins first.');
+        if (!this.progress.completed.includes(1)) return this.message('Kijang Trader', 'Complete the function quiz at the shop to earn coins first.');
         if (this.progress.coins < 50) return this.message('Not enough coins', 'The kijang costs 50 coins.');
         this.progress.coins -= 50;
         this.progress.kijang = true;
@@ -151,8 +151,8 @@ export class Game extends Phaser.Scene {
     startQuiz(level) { return startQuiz.call(this, level); }
 
     openShop() {
-        this.choiceDialog('The Pointer Shop', 'Welcome, adventurer. Take the pointer quiz to earn coins, or ask the trader about a Kijang.', [
-            { label: 'Take the pointer quiz', onClick: () => this.startQuiz(1) },
+        this.choiceDialog('The Village Shop', 'Welcome, adventurer. Take the function quiz to earn coins, or ask the trader about a Kijang.', [
+            { label: 'Take the function quiz', onClick: () => this.startQuiz(1) },
             { label: 'Browse the Kijang', onClick: () => this.buyKijang() },
             { label: 'Leave shop', onClick: () => { this.busy = false; this.clearDialog(); } }
         ], 'shop');

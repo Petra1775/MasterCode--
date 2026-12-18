@@ -1,5 +1,6 @@
 import { authErrorMessage, currentUser, freshProgress, loadProgress, resetPassword, saveProgress, signIn, signUp } from './progress.js';
 import { normalizeInventory } from './items.js';
+import { SUPABASE_URL } from './config.js';
 
 const auth = document.querySelector('#auth-screen');
 const landing = document.querySelector('#landing');
@@ -138,20 +139,21 @@ async function startGame(user,progress){
 }
 
 const startButton=landing.querySelector('#start-game');
-async function refreshStartButton(){
+function hasStoredAccountSession(){
   try{
-    const user=await currentUser();
-    returningAccountUser=user;
-    startButton.textContent=user?'Continue Playing':'Start Playing';
-  }catch{
-    returningAccountUser=null;
-    startButton.textContent='Start Playing';
-  }
+    const projectRef=new URL(SUPABASE_URL).hostname.split('.')[0];
+    const saved=JSON.parse(localStorage.getItem('sb-'+projectRef+'-auth-token')||'null');
+    const expiry=Number(saved?.expires_at)||0;
+    return !!saved?.access_token&&expiry>Date.now()/1000;
+  }catch{return false;}
+}
+function refreshStartButton(){
+  startButton.textContent=hasStoredAccountSession()?'Continue Playing':'Start Playing';
 }
 async function startFromWelcome(){
   if(booting)return;
   startButton.disabled=true;
-  const hadReturningSession=!!returningAccountUser;
+  const hadReturningSession=hasStoredAccountSession()||!!returningAccountUser;
   try{
     const user=await currentUser();
     returningAccountUser=user;
