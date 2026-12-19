@@ -3,6 +3,8 @@ import { getSupabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 const queryCache = new Map();
 const CACHE_MS = 60_000;
 const PUBLIC_TOP3_CACHE_KEY = 'codemaster-public-top3-v1';
+const HOME_TOP3_CACHE_KEY = 'cm_top3';
+const HOME_TOP3_CACHE_MS = 10 * 60 * 1000;
 async function rpc(name, args = {}) {
     try {
         const client = await getSupabase();
@@ -24,6 +26,10 @@ async function cached(key, load, refresh = false) {
     return result;
 }
 export function clearLeaderboardCache() { queryCache.clear(); }
+export function readCachedLeaderboardTop(){
+    try{const value=JSON.parse(localStorage.getItem(HOME_TOP3_CACHE_KEY)||'null');if(!Array.isArray(value?.rows))return null;return {rows:value.rows,fresh:Date.now()-Number(value.at||0)<HOME_TOP3_CACHE_MS};}catch{return null;}
+}
+export function cacheLeaderboardTop(rows){try{localStorage.setItem(HOME_TOP3_CACHE_KEY,JSON.stringify({at:Date.now(),rows}));}catch{}}
 function readPublicTop3SessionCache() {
     try {
         const saved = JSON.parse(sessionStorage.getItem(PUBLIC_TOP3_CACHE_KEY) || 'null');
@@ -75,31 +81,10 @@ export function finishRun({ xp = 0, coins = 0, hearts = 0 } = {}) {
 export function fetchLeaderboardTop(limit = 20, period = 'all', { refresh = false } = {}) {
     const count = Math.max(1, Math.min(100, Number(limit) || 20));
     const selectedPeriod = period === 'week' ? 'week' : 'all';
-    const fullKey = `board:${selectedPeriod}:100`;
-    const fullBoard = () => cached(fullKey, () => rpc('get_leaderboard', { p_limit: 100, p_period: selectedPeriod }), refresh);
-    // Reuse the authenticated full-board cache whenever it is already warm.
-    // On the initial home screen, however, request the proven public podium RPC
-    // immediately. Do not wait for the asynchronously loaded SDK and then time
-    // out before a fallback can run.
-    if (count <= 3 && selectedPeriod === 'all') {
-        const previous = queryCache.get(fullKey);
-        if (!refresh && previous && Date.now() - previous.at < CACHE_MS && !previous.result.error) {
-            return Promise.resolve({ ...previous.result, data: Array.isArray(previous.result.data) ? previous.result.data.slice(0, count) : previous.result.data });
-        }
-        return cached('board:public-top3', fetchPublicTop3, refresh).then(async publicResult => {
-            if (!publicResult.error) return { ...publicResult, data: publicResult.data.slice(0, count) };
-            const fullResult = await fullBoard();
-            if (!fullResult.error) return { ...fullResult, data: Array.isArray(fullResult.data) ? fullResult.data.slice(0, count) : fullResult.data };
-            const error = Object.assign(new Error(publicResult.error.message || fullResult.error.message), {
-                status: publicResult.status ?? fullResult.status,
-                code: publicResult.error.code || fullResult.error.code || null,
-                primaryError: publicResult.error,
-                fallbackError: fullResult.error
-            });
-            return { ...publicResult, error };
-        });
-    }
-    return fullBoard().then(result => ({ ...result, data: Array.isArray(result.data) ? result.data.slice(0, count) : result.data }));
+    // Both the home preview and full overlay use this one RPC contract. Asking for
+    // 100 rows from the home card previously made it use the separate all-player view.
+    const key=`board:${selectedPeriod}:${count}`;
+    return cached(key,()=>rpc('get_leaderboard',{p_limit:count,p_period:selectedPeriod}),refresh);
 }
 export function getLeaderboard({ limit = 20, period = 'all', refresh = false } = {}) {
     return fetchLeaderboardTop(limit, period, { refresh });

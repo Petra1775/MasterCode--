@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2a1d14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="A story-driven game for learning modular programming and C++ functions.">
   <meta property="og:title" content="CodeMaster++ — Learn C++ through an adventure">
   <meta property="og:description" content="A story-driven game for learning modular programming and C++ functions.">
@@ -87,8 +89,11 @@
     </aside>
   </div>
   <script type="module">
-    // Always begin at Welcome, regardless of a stale auth hash or form query string.
+    // Preserve auth callback parameters until Supabase has exchanged them for a session.
     window.CODEMASTER_DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+    const queryParams=new URLSearchParams(location.search),hashParams=new URLSearchParams(location.hash.replace(/^#/,''));
+    const recoveryPending=queryParams.has('code')||queryParams.has('error')||queryParams.has('error_code')||queryParams.has('error_description')||hashParams.get('type')==='recovery'||hashParams.has('access_token')||hashParams.has('error')||hashParams.has('error_code');
+    window.CODEMASTER_RECOVERY_PENDING=recoveryPending;
     const showAccountDeletedNotice = new URLSearchParams(location.search).get('accountDeleted') === '1';
     try {
       const retiredMarker = 'gu' + 'est';
@@ -102,7 +107,7 @@
     } catch (error) {
       console.warn('Could not clear retired local progress data:', error);
     }
-    history.replaceState({ cmView: 'landing' }, '', location.pathname);
+    if(!recoveryPending){const authMode=location.hash==='#login'?'#login':location.hash==='#signup'?'#signup':'';history.replaceState({ cmView: 'landing', mode:authMode.slice(1) }, '', `${location.pathname}${location.search}${authMode}`);}
     document.querySelector('#auth-screen').hidden = true;
     document.querySelector('#landing').hidden = false;
     try {
@@ -132,7 +137,7 @@
       notice.textContent = 'Your account has been deleted.';
       Object.assign(notice.style, { position:'fixed', zIndex:'10000', left:'50%', bottom:'24px', transform:'translateX(-50%)', width:'max-content', maxWidth:'calc(100vw - 32px)', boxSizing:'border-box', padding:'14px 20px', border:'2px solid #e0a82e', borderRadius:'12px', background:'#2a1d14', color:'#fff4dc', textAlign:'center', font:'700 16px Nunito, Arial, sans-serif', boxShadow:'0 8px 28px #0008' });
       document.querySelector('#landing').append(notice);
-      history.replaceState(history.state, '', location.pathname);
+      if(!recoveryPending)history.replaceState(history.state, '', `${location.pathname}${location.search}`);
       setTimeout(() => notice.remove(), 6000);
     }
   </script>
@@ -149,6 +154,11 @@
     viewHint.querySelector('button').addEventListener('click',()=>{try{sessionStorage.setItem('codemaster-view-hint-dismissed','1');}catch{}viewHint.hidden=true;});
     addEventListener('resize',refreshViewHint);document.addEventListener('fullscreenchange',refreshViewHint);
     new MutationObserver(refreshViewHint).observe(shell,{attributes:true,attributeFilter:['hidden']});refreshViewHint();
+    const refreshGameScale=()=>window.CodeMasterGame?.scale?.refresh?.();
+    addEventListener('resize',refreshGameScale,{passive:true});addEventListener('orientationchange',refreshGameScale,{passive:true});
+    window.visualViewport?.addEventListener('resize',refreshGameScale,{passive:true});
+    document.addEventListener('focusin',event=>{const field=event.target;if(!field?.matches?.('input,textarea,select,[contenteditable="true"]'))return;setTimeout(()=>{if(field.isConnected)field.scrollIntoView({block:'center',behavior:'smooth'});},350);},true);
+    window.visualViewport?.addEventListener('resize',()=>{const field=document.activeElement;if(field?.matches?.('input,textarea,select,[contenteditable="true"]'))field.scrollIntoView({block:'center',behavior:'smooth'});},{passive:true});
   </script>
   <script type="module" src="src/public-leaderboard.js?v=20261216.1"></script>
 </body>

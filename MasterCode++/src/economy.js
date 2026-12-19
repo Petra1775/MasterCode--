@@ -1,4 +1,5 @@
 export const HINT_COST = 5;
+export const CODING_HINT_COST = 10;
 export const RAJA_GIFT = 50;
 export const KIJANG_PRICE = 135;
 export const TICKET_PRICE = 15;

@@ -143,12 +143,25 @@ export async function signUp(email, password, fullName) {
     return data.user;
 }
 
-export async function resetPassword(email) {
+export async function resetPassword(email, redirectTo = `${location.origin}${location.pathname}`) {
     const client = await getSupabase();
-    if (!client) return false;
-    const { error } = await client.auth.resetPasswordForEmail(email);
+    if (!client) throw new Error(getSupabaseLoadError()?.message || 'We could not reach the server. Please check your internet connection and try again.');
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
     if (error) throw error;
     return true;
+}
+
+export async function exchangeRecoveryCode(code) {
+    const client=await getSupabase();if(!client)throw new Error('The account service is unavailable.');
+    const {data,error}=await client.auth.exchangeCodeForSession(code);if(error)throw error;return data.session;
+}
+export async function recoverySession() {
+    const client=await getSupabase();if(!client)return {client:null,session:null};
+    const {data,error}=await client.auth.getSession();if(error)throw error;return {client,session:data.session};
+}
+export async function updatePassword(password) {
+    const client=await getSupabase();if(!client)throw new Error('The account service is unavailable.');
+    const {data,error}=await client.auth.updateUser({password});if(error)throw error;return data.user;
 }
 
 export async function signOut() {

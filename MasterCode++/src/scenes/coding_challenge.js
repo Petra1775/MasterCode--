@@ -1,5 +1,7 @@
 import { playSfx } from '../audio.js';
-import { getOverlayRoot } from '../ui/overlay.js';
+import { CODING_HINT_COST } from '../economy.js';
+import { element, getOverlayRoot, openModal, panelButton } from '../ui/overlay.js';
+import { openClickTheCoin } from '../minigame.js';
 
 const REVEAL_ANSWER_AFTER_WRONG = 3;
 const HINTS = {
@@ -119,13 +121,13 @@ function inspectTask(taskIndex, source) {
 
 function taskDefinitions() {
   return [
-    { title: '1 of 3 · Declare a function', instruction: 'Add the function declaration at the marked TODO. The call and definition are already provided.', answer: 'void blowSerunai();', why: EXPLANATIONS[0],
+    { id:'function-declaration', title: '1 of 3 · Declare a function', instruction: 'Add the function declaration at the marked TODO. The call and definition are already provided.', answer: 'void blowSerunai();', why: EXPLANATIONS[0],
       check: code => { const state=inspectTask(0,code); return state.declaration && state.definition; },
       checklist: state => [['declaration','Declaration found',state.declaration],['signature','Return type is void, no parameter',state.declaration],['position','Written before main()',state.declaration]] },
-    { title: '2 of 3 · Use a returned value', instruction: 'At the marked TODO, call noteNumber() and store the value it returns in the existing variable note.', answer: 'note = noteNumber();', why: EXPLANATIONS[1],
+    { id:'returned-value', title: '2 of 3 · Use a returned value', instruction: 'At the marked TODO, call noteNumber() and store the value it returns in the existing variable note.', answer: 'note = noteNumber();', why: EXPLANATIONS[1],
       check: code => inspectTask(1,code).assignment,
       checklist: state => [['call','noteNumber() is called',state.called],['store','Returned value is stored in a variable',state.assignment],['variable','The existing variable is used',state.assignment]] },
-    { title: '3 of 3 · Build a function for a daily-life problem', instruction: 'At the first TODO, call calWages() with 8 hours and a rate of 5, then store the result in total. At the second TODO, define calWages() with two int parameters and return their product.', answer: 'total = calWages(8, 5);\n\nint calWages(int hours, int rate) {\n    return hours * rate;\n}', why: EXPLANATIONS[2],
+    { id:'cal-wages', title: '3 of 3 · Build a function for a daily-life problem', instruction: 'At the first TODO, call calWages() with 8 hours and a rate of 5, then store the result in total. At the second TODO, define calWages() with two int parameters and return their product.', answer: 'total = calWages(8, 5);\n\nint calWages(int hours, int rate) {\n    return hours * rate;\n}', why: EXPLANATIONS[2],
       check: code => { const state=inspectTask(2,code); return state.call && state.definition && state.multiplication && state.signatureMatches; },
       checklist: state => [['call','Call passes 8 and 5; result is stored in total',state.call],['parameters','Definition has two int parameters matching its declaration',state.definition&&state.signatureMatches],['return','Function returns the product of both parameters',state.multiplication]] }
   ];
@@ -166,6 +168,7 @@ void blowSerunai() {
 export function challenge() {
   const tasks = taskDefinitions();
   const run = this.progress.codingRun || { index:0, score:0 };
+  const screenToken=this.currentScreenToken;
   this.progress.codingRun = run;
   const taskIndex = Math.min(run.index,tasks.length-1), task = tasks[taskIndex];
   let secondsLeft=120, taskSettled=false, wrongTries=0, correctPending=false, resultDialog=null;
@@ -178,8 +181,9 @@ export function challenge() {
   ['spellcheck','autocomplete','autocapitalize','autocorrect','data-gramm','data-gramm_editor','data-enable-grammarly'].forEach((name,i)=>codeInput.setAttribute(name,['false','off','off','off','false','false','false'][i]));
   codeInput.value=starterFor(taskIndex); editorWrap.append(lines,codeInput);
   const checklist=make('div','cm-code-checklist');
-  const footer=make('footer','cm-code-footer'), clockText=make('p','cm-code-timer','Optional XP bonus window: 2:00');
-  const checkButton=make('button','cm-button cm-button--primary','Check Code');checkButton.type='button';footer.append(clockText,checkButton);
+  const footer=make('footer','cm-code-footer'),clockText=make('p','cm-code-timer','Optional XP bonus window: 2:00'),footerActions=make('div','cm-code-footer-actions');
+  const hintArea=make('div','cm-code-hint-area'),hintButton=make('button','cm-button cm-button--secondary','Hint · 10 coins');hintButton.type='button';hintArea.append(hintButton);
+  const checkButton=make('button','cm-button cm-button--primary','Check Code');checkButton.type='button';footerActions.append(hintArea,checkButton);footer.append(clockText,footerActions);
   panel.append(header,editorWrap,checklist,footer);root.append(panel);getOverlayRoot().append(root);
   const updateLines=()=>{const count=Math.max(10,codeInput.value.split('\n').length);lines.textContent=Array.from({length:count},(_,i)=>i+1).join('\n');lines.scrollTop=codeInput.scrollTop;};
   const updateChecklist=()=>{
@@ -191,6 +195,27 @@ export function challenge() {
   codeInput.addEventListener('scroll',()=>{lines.scrollTop=codeInput.scrollTop;});
   ['keydown','keyup','keypress'].forEach(type=>codeInput.addEventListener(type,event=>event.stopPropagation()));
   codeInput.addEventListener('keydown',event=>{if(event.key==='Tab'){event.preventDefault();const a=codeInput.selectionStart,b=codeInput.selectionEnd;codeInput.setRangeText('  ',a,b,'end');updateLines();updateChecklist();}});
+
+  const hintKey=level=>`code:${task.id}:${level}`;
+  const hintCopy=level=>level===1?HINTS[taskIndex][0]:level===2?[
+    'void __________();',
+    '__________ = __________();',
+    '__________ = calWages(____, ____);\n\nint calWages(int __________, int __________) {\n    return __________ * __________;\n}'
+  ][taskIndex]:task.answer;
+  const showBoughtHint=level=>openModal(this,{title:`Hint ${level} of 3`,message:hintCopy(level),detail:`Coins left: ${this.progress.coins||0}`,icon:'lightbulb',confirmLabel:'Got it',maxWidth:620});
+  const redrawHintControls=()=>{
+    hintArea.replaceChildren();
+    const bought=[1,2,3].filter(level=>this.progress.hintsBought?.[hintKey(level)]);
+    if(bought.length){const levels=make('div','cm-code-hint-levels');for(const level of bought){const chip=panelButton(`View ${level}`,()=>showBoughtHint(level),'secondary');chip.classList.add('cm-code-hint-level');levels.append(chip);}hintArea.append(levels);}
+    const nextLevel=[1,2,3].find(level=>!this.progress.hintsBought?.[hintKey(level)]);
+    if(!nextLevel){hintArea.append(make('span','cm-code-hint-complete','All hints unlocked'));return;}
+    const buy=panelButton(`Hint · ${CODING_HINT_COST} coins`,()=>{},'secondary');buy.classList.add('cm-code-hint-buy');
+    const earn=panelButton('Earn coins',()=>openClickTheCoin(this),'secondary');
+    const enough=Number(this.progress.coins||0)>=CODING_HINT_COST;buy.disabled=!enough;
+    if(!enough){buy.title='You need 10 coins to buy the next coding hint.';hintArea.append(buy,earn);}
+    else {buy.onclick=()=>openModal(this,{title:`Buy hint ${nextLevel} of 3?`,message:`This costs ${CODING_HINT_COST} coins. You have ${this.progress.coins||0} coins.`,icon:'coin',confirmLabel:`Buy hint (${CODING_HINT_COST} coins)`,cancelLabel:'Cancel',onConfirm:({close})=>{this.progress.hintsBought||={};this.progress.hintsBought[hintKey(nextLevel)]=true;this.progress.coins=Math.max(0,Number(this.progress.coins||0)-CODING_HINT_COST);this.progress.hintsUsed=(Number(this.progress.hintsUsed)||0)+1;this.save();playSfx(this,'sfx_coin');this.animateCoinChange?.(-CODING_HINT_COST);close();redrawHintControls();showBoughtHint(nextLevel);}});hintArea.append(buy);}
+  };
+  redrawHintControls();
 
   const diagnosis=()=>{
     const state=inspectTask(taskIndex,codeInput.value);
@@ -240,7 +265,7 @@ export function challenge() {
     primary.addEventListener('click',()=>{closeResult(true);if(passed)finishTask(true);else checkButton.disabled=false;});requestAnimationFrame(()=>primary.focus({preventScroll:true}));
   };
   root.addEventListener('keydown',event=>event.stopPropagation());root.addEventListener('keyup',event=>event.stopPropagation());root.addEventListener('keypress',event=>event.stopPropagation());
-  const finishTask=passed=>{if(taskSettled||!this.progress.codingRun)return;taskSettled=true;this.challengeTimer?.remove();this.challengeTimer=null;if(passed){playSfx(this,'sfx_correct');run.score+=1;if(secondsLeft>0)run.bonusTasks=(run.bonusTasks||0)+1;this.playSerunai?.();}run.index+=1;this.progress.codingStep=run.index;this.save();if(run.index<tasks.length)this.time.delayedCall(350,()=>this.show(27,false));else this.time.delayedCall(350,()=>showCodingResult(this,run.score));};
+  const finishTask=passed=>{if(taskSettled||!this.progress.codingRun||this.screen===18||this.progress.hearts<=0)return;taskSettled=true;this.challengeTimer?.remove();this.challengeTimer=null;if(passed){playSfx(this,'sfx_correct',{token:screenToken});run.score+=1;if(secondsLeft>0)run.bonusTasks=(run.bonusTasks||0)+1;this.playSerunai?.();}run.index+=1;this.progress.codingStep=run.index;this.save();if(run.index<tasks.length)this.time.delayedCall(350,()=>{if(this.screen===27&&this.currentScreenToken===screenToken&&this.progress.hearts>0)this.show(27,false);});else this.time.delayedCall(350,()=>{if(this.screen===27&&this.currentScreenToken===screenToken&&this.progress.hearts>0)showCodingResult(this,run.score);});};
   checkButton.addEventListener('click',()=>{if(correctPending||taskSettled||resultDialog)return;if(task.check(codeInput.value)){correctPending=true;showResult(true);return;}wrongTries+=1;playSfx(this,'sfx_wrong');showResult(false);});
   this.domForm={node:root,destroy:()=>{if(resultDialog)closeResult(false);root.remove();if(this.domForm?.node===root)this.domForm=null;}};
   this.challengeTimer=this.time.addEvent({delay:1000,loop:true,callback:()=>{secondsLeft-=1;if(taskSettled)return;clockText.textContent=secondsLeft>0?`Optional XP bonus window: ${Math.floor(secondsLeft/60)}:${String(secondsLeft%60).padStart(2,'0')}`:'No timer pressure · finish when ready';if(secondsLeft<=0){this.challengeTimer?.remove();this.challengeTimer=null;}}});

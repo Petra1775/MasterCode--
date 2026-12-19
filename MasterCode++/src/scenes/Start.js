@@ -5,11 +5,11 @@ import { QUIZ, quiz, answer, showQuizRetryPopup } from './quiz2.js';
 import { finishAchievement, drawBadge } from './achievement.js';
 import { challenge } from './coding_challenge.js';
 import { continueGame as resumeSavedGame, hasSavedGame, rememberScreen } from './continue.js';
-import { AUDIO_FILES, audioForScreen, duck, loadAudio, pauseSceneAudio, playSfx, playStreamTrack, resumeSceneAudio, setSceneMuted, stopStreamTrack, unduck } from '../audio.js';
+import { AUDIO_FILES, audioForScreen, duck, loadAudio, pauseSceneAudio, playSfx, playStreamTrack, resumeSceneAudio, setAudioScreenToken, setSceneMuted, stopAllExcept, stopStreamTrack, unduck } from '../audio.js';
 import { element, getOverlayRoot, iconSvg, openPanel, openModal, panelButton } from '../ui/overlay.js';
 import { normalizeInventory } from '../items.js';
 import { KIJANG_PRICE, TICKET_PRICE, RAJA_GIFT } from '../economy.js';
-import { clearLeaderboardCache, fetchLeaderboardTop, finishRun, formatDuration, getMyRank, heartbeat, startRun } from '../leaderboard.js';
+import { cacheLeaderboardTop, clearLeaderboardCache, fetchLeaderboardTop, finishRun, formatDuration, getMyRank, heartbeat, readCachedLeaderboardTop, startRun } from '../leaderboard.js';
 import { openLeaderboard as openLeaderboardPanel } from '../leaderboard-ui.js';
 import { openClickTheCoin } from '../minigame.js';
 
@@ -188,7 +188,7 @@ export class Start extends Phaser.Scene {
     this.confirmKeyHandler=event=>this.handleConfirmKey(event);
     window.addEventListener('keydown',this.confirmKeyHandler,true);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>window.removeEventListener('keydown',this.confirmKeyHandler,true));
-    this.visibilityHandler=()=>{if(document.hidden){pauseSceneAudio(this);this.game.loop.sleep();}else{this.game.loop.wake();if(!this.isTextEntryFocused())this.restoreGameKeyboard();resumeSceneAudio(this);audioForScreen(this,this.screen);}};
+    this.visibilityHandler=()=>{if(document.hidden){this.stopSerunai({fade:150,reason:'tab hidden'});pauseSceneAudio(this);this.game.loop.sleep();}else{this.game.loop.wake();if(!this.isTextEntryFocused())this.restoreGameKeyboard();resumeSceneAudio(this);audioForScreen(this,this.screen);}};
     document.addEventListener('visibilitychange',this.visibilityHandler);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>document.removeEventListener('visibilitychange',this.visibilityHandler));
     this.pageHideHandler=()=>this.stopRunHeartbeatLoop();window.addEventListener('pagehide',this.pageHideHandler);
@@ -226,7 +226,7 @@ export class Start extends Phaser.Scene {
     // Letakkan lencana E seragam berhampiran pintu atau lokasi aktif.
     this.eButton.setPosition(this.move.x,Phaser.Math.Clamp(this.move.y-48,48,670));
     this.eButton.setVisible(close);
-    this.eInteractButton?.setVisible(!!this.sys.game.device.input.touch&&close);
+    this.eInteractButton?.setVisible((!!this.sys.game.device.input.touch||Number(navigator.maxTouchPoints)>0)&&close);
     this.hint.setText(close?(this.screen===16?'E KEY  →  Press E to enter '+this.move.label:'Press E to '+this.move.label):(this.screen===16?'Move near a place, then press E':(this.move.far||'Move with the arrow keys')));
     if(close&&Phaser.Input.Keyboard.JustDown(this.keys.SPACE))this.interact();
   }
@@ -425,8 +425,13 @@ export class Start extends Phaser.Scene {
   }
   async beginNewAdventure(screen=12){this.fullReset();await this.beginTimedRun();this.show(screen,false);}
   show(n,remember=true){
+    const target=Phaser.Math.Clamp(n,1,NAMES.length),flowScreens=[27,28,29];
+    const continuingSerunaiFlow=flowScreens.includes(this.screen)&&flowScreens.includes(target);
+    if(!continuingSerunaiFlow)this.stopSerunai({fade:150,reason:target===18?'game over':target===3?'home':'screen change'});
+    this.currentScreenToken=(Number(this.currentScreenToken)||0)+(continuingSerunaiFlow?0:1);setAudioScreenToken(this,this.currentScreenToken);
+    if(target===18){this.challengeTimer?.remove();this.challengeTimer=null;this.quizTimer?.remove();this.quizTimer=null;this.serunaiMoment?.remove?.();this.serunaiMoment=null;stopAllExcept(this,['jingle_lose']);}
     if(remember&&n!==this.screen)this.history.push(this.screen);
-    this.screen=Phaser.Math.Clamp(n,1,NAMES.length);
+    this.screen=target;
     if(rememberScreen(this.progress,this.screen))this.save();
     this.domForm?.destroy();this.domForm=null;this.syncKeyboardAfterDomClose?.();if(!this.isTextEntryFocused())this.restoreGameKeyboard();this.confirmAction=null;this.timer?.remove();this.timer=null;this.challengeTimer?.remove();this.challengeTimer=null;this.mapArrivalTimer?.remove();this.mapArrivalTimer=null;
     this.homeLeaderboardTween?.remove();this.homeLeaderboardTween=null;this.ui.removeAll(true);this.ui=this.add.container(0,0);this.muteIcon=null;this.muteButton=null;this.muteBackground=null;this.move=null;this.actor=null;this.dialogOpen=false;this.domForm=null;
@@ -642,7 +647,7 @@ export class Start extends Phaser.Scene {
   }
   buildHomeLeaderboardCard(rect){
     const uiCount=this.ui.list.length;
-    try{return this.drawAllPlayersHomeLeaderboard(rect.x+rect.width/2,rect.y,rect.height,rect.width);}
+    try{return this.drawCompactHomeLeaderboard(rect.x+rect.width/2,rect.y,rect.height,rect.width);}
     catch(error){
       console.error('[leaderboard] Home card failed to render:',error);
       this.ui.list.slice(uiCount).forEach(item=>item.destroy?.());
@@ -651,8 +656,8 @@ export class Start extends Phaser.Scene {
       const centerX=rect.x+rect.width/2,centerY=rect.y+rect.height/2;
       const crown=this.add.graphics().fillStyle(0xe0a82e,1).fillTriangle(rect.x+18,rect.y+27,rect.x+24,rect.y+10,rect.x+31,rect.y+27).fillTriangle(rect.x+28,rect.y+27,rect.x+37,rect.y+6,rect.x+46,rect.y+27).fillTriangle(rect.x+43,rect.y+27,rect.x+50,rect.y+10,rect.x+57,rect.y+27);fallback.add(crown);
       const heading=this.text(rect.x+68,rect.y+13,'Fastest Finishers',18,'#3b2a1a',{fontFamily:TITLE_FONT,fontStyle:'bold'}).setOrigin(0,0);fallback.add(heading);
-      const label=this.text(centerX,centerY-12,'Could not load the leaderboard',15,'#3b2a1a',{fontStyle:'bold',align:'center'}).setOrigin(.5);fallback.add(label);
-      const retry=this.button(centerX,centerY+36,126,40,'Try again',()=>{fallback.destroy();this.buildHomeLeaderboardCard(rect);},false,0xecd19c);fallback.add(retry);addHomeHover(retry);
+      const label=this.text(centerX,centerY-12,'Leaderboard offline · -- : --',15,'#594a3b',{fontStyle:'bold',align:'center'}).setOrigin(.5);fallback.add(label);
+      const more=this.button(centerX,centerY+36,126,40,'See more',()=>this.openLeaderboard(),false,0xecd19c);fallback.add(more);addHomeHover(more);
       return fallback;
     }
   }
@@ -827,8 +832,7 @@ export class Start extends Phaser.Scene {
     const allTimeBg=this.add.rectangle(right-45,top+20,70,26,0xead6ac).setStrokeStyle(1,0xb89558);card.add(allTimeBg);
     const allTime=this.text(right-45,top+13,'All time',12,'#765134',{fontStyle:'bold',align:'center'}).setOrigin(.5,0);this.fitText(allTime,60,19,10);card.add(allTime);
     const footerY=top+height-27;
-    const best=this.text(left+12,footerY,'Fastest completion first',13,'#594a3b',{fontStyle:'bold'}).setOrigin(0,.5);this.fitText(best,width-214,22,11);card.add(best);
-    const view=this.button(right-107,footerY,190,30,'View full leaderboard',()=>this.openLeaderboard(),false,0xecd19c,true);this.fitText(view.getAt(1),174,22,Math.max(11,12/scale));card.add(view);addHomeHover(view);
+    const view=this.button(right-63,footerY,110,34,'See more',()=>this.openLeaderboard(),false,0xecd19c,true);this.fitText(view.getAt(1),94,24,Math.max(12,13/scale));card.add(view);addHomeHover(view);
     let state='loading',requestId=0,shimmer=null;
     const bodyTop=top+40,bodyBottom=footerY-22,bodyHeight=Math.max(48,bodyBottom-bodyTop);
     const columns=[];
@@ -839,47 +843,56 @@ export class Start extends Phaser.Scene {
       const time=this.text(cx,bodyTop+31,'',13,'#2a1d14',{fontStyle:'bold',align:'center'}).setOrigin(.5,0).setVisible(false);card.add(time);
       const pedestal=this.add.ellipse(cx,bodyTop+21,34,12,0xe5d2ad).setStrokeStyle(1,0xb89558).setVisible(false);card.add(pedestal);
       const question=this.text(cx,bodyTop+4,'?',20,'#9b7136',{fontStyle:'bold',align:'center'}).setOrigin(.5,0).setVisible(false);card.add(question);
-      columns.push({x,colWidth,cx,shell,name,time,pedestal,question});
+      const rank=this.text(x+8,bodyTop+6,`#${i+1}`,12,'#765134',{fontStyle:'bold'}).setVisible(false);card.add(rank);
+      const you=this.text(cx,bodyTop+bodyHeight-6,'YOU',10,'#8d2f27',{fontStyle:'bold',align:'center'}).setOrigin(.5,1).setVisible(false);card.add(you);
+      columns.push({x,colWidth,cx,shell,name,time,pedestal,question,rank,you});
     }
     const message=this.text(centerX,bodyTop+bodyHeight/2,'',15,'#594a3b',{fontStyle:'bold',align:'center',wordWrap:{width:width-40}}).setOrigin(.5).setVisible(false);card.add(message);
     const warning=this.add.graphics().setVisible(false);card.add(warning);
     const detail=this.text(centerX,bodyTop+bodyHeight/2+22,'',10,'#765134',{align:'center',wordWrap:{width:width-36}}).setOrigin(.5).setVisible(false);card.add(detail);
     const tight=height<205;
     const actionHeight=Math.min(scale<.8?40/Math.max(scale,.35):40,Math.max(40,height-148));
-    const retry=this.button(centerX,bodyTop+(tight?54:64)+actionHeight/2,126,actionHeight,'Try again',()=>load(true),false,0xecd19c,true);card.add(retry);addHomeHover(retry);
+    const offlineIcon=this.add.graphics().setVisible(false);card.add(offlineIcon);
     const formatTime=value=>{const seconds=Math.max(0,Math.floor(Number(value)||0));return `${Math.floor(seconds/60)} min ${seconds%60} s`;};
     const setState=(next,error=null,rpc='get_leaderboard')=>{
-      state=next;message.setVisible(false);detail.setVisible(false);warning.setVisible(false);retry.setVisible(false);
-      columns.forEach(col=>{col.shell.setVisible(next==='loading');col.name.setVisible(false);col.time.setVisible(false);col.pedestal.setVisible(false);col.question.setVisible(false);});
+      state=next;message.setVisible(false);detail.setVisible(false);warning.setVisible(false);offlineIcon.setVisible(false);
+      columns.forEach(col=>{col.shell.setVisible(next==='loading'||next==='offline');col.name.setVisible(false);col.time.setVisible(false);col.pedestal.setVisible(false);col.question.setVisible(false);col.rank.setVisible(false);col.you.setVisible(false);});
       shimmer?.remove();shimmer=null;this.homeLeaderboardTween=null;
       if(next==='loading'){
         if(!reduceMotion&&!this.lowPower){shimmer=this.tweens.add({targets:columns.map(col=>col.shell),alpha:.3,duration:720,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});this.homeLeaderboardTween=shimmer;}
       }else if(next==='rows'){
-        columns.forEach((col,index)=>{const entry=entries[index];col.shell.setVisible(true).setFillStyle(entry?0xf7edda:0xd9c8a8).setStrokeStyle(1,entry?0xd5bd87:0xc8b58f);let name=entry?String(entry.out_name||'Player'):'';col.name.setText(name).setVisible(!!entry);while(entry&&col.name.width>col.colWidth-18&&name.length>5){name=`${name.slice(0,-2)}…`;col.name.setText(name);}this.fitText(col.name,col.colWidth-18,19,9);col.time.setText(entry?formatTime(entry.out_seconds):'').setVisible(!!entry);this.fitText(col.time,col.colWidth-18,18,9);});
+        columns.forEach((col,index)=>{const entry=entries[index];col.shell.setVisible(true).setFillStyle(entry?0xf7edda:0xd9c8a8).setStrokeStyle(1,entry?0xd5bd87:0xc8b58f);if(!entry){col.pedestal.setVisible(true);col.question.setVisible(true);return;}col.rank.setVisible(true);let name=String(entry.out_name||'Player');col.name.setText(name).setVisible(true);while(col.name.width>col.colWidth-18&&name.length>5){name=`${name.slice(0,-2)}…`;col.name.setText(name);}this.fitText(col.name,col.colWidth-18,19,9);col.time.setText(formatTime(entry.out_seconds)).setVisible(true);this.fitText(col.time,col.colWidth-18,18,9);if(entry.out_is_me){col.shell.setStrokeStyle(2,0x8d2f27);col.you.setVisible(true);}});
       }else if(next==='empty'){
         columns.forEach(col=>{col.shell.setVisible(false);col.pedestal.setVisible(true);col.question.setVisible(true);});
         message.setText('No finishers yet. Be the first champion!').setPosition(centerX,bodyTop+bodyHeight-18).setVisible(true);this.fitText(message,width-34,21,10);
-      }else{
-        const info=leaderboardErrorInfo(error);const debug=window.CODEMASTER_DEBUG;
-        warning.clear().setVisible(true).fillStyle(0x9b7136,1).fillTriangle(centerX-118,bodyTop+12,centerX-105,bodyTop+36,centerX-131,bodyTop+36).lineStyle(2,0xfff2cf,1).lineBetween(centerX-118,bodyTop+20,centerX-118,bodyTop+28).strokeCircle(centerX-118,bodyTop+32,1);
-        message.setText('Could not load the leaderboard').setPosition(centerX+7,bodyTop+22).setVisible(true);this.fitText(message,width-190,24,11);
-        if(debug){detail.setText(`${rpc} · HTTP ${info.status??'—'} · ${info.code||'no code'}`).setPosition(centerX,bodyTop+(tight?35:47)).setVisible(true);this.fitText(detail,width-36,14,9);}
-        else if(info.friendly){detail.setText(info.friendly).setFontSize(11).setPosition(centerX,bodyTop+(tight?35:47)).setVisible(true);this.fitText(detail,width-36,17,10);}
-        retry.setPosition(centerX,bodyTop+(tight?54:64)+actionHeight/2).setVisible(true);
-        if(debug)logLeaderboardError(rpc,error);
+      }else if(next==='offline'){
+        columns.forEach(col=>{col.shell.setVisible(true).setFillStyle(0xe8dfca).setStrokeStyle(1,0xc8b58f);col.name.setText('—').setVisible(true);col.time.setText('-- : --').setVisible(true);this.fitText(col.time,col.colWidth-12,18,10);col.shell.setInteractive({useHandCursor:true}).setDataEnabled().setData('tooltip','Leaderboard offline');});
+        offlineIcon.clear().setVisible(true).fillStyle(0x765134,1).fillCircle(centerX-50,bodyTop+bodyHeight/2,8).lineStyle(2,0xf1e6c9,1).strokeCircle(centerX-50,bodyTop+bodyHeight/2,8).lineBetween(centerX-54,bodyTop+bodyHeight/2,centerX-46,bodyTop+bodyHeight/2);
+        message.setText('Leaderboard offline').setPosition(centerX+14,bodyTop+bodyHeight/2).setVisible(true);this.fitText(message,width-100,22,10);columns.forEach(col=>{col.shell.setInteractive({useHandCursor:true});col.shell.removeAllListeners?.('pointerover');col.shell.on('pointerover',()=>this.showToast('Leaderboard offline'));});
+        if(window.CODEMASTER_DEBUG)logLeaderboardError(rpc,error);
       }
     };
     let entries=[];
     const valid=id=>id===requestId&&this.screen===3&&card.active&&card.scene===this;
     const withTimeout=(promise,label)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(`${label} timed out after 8 seconds.`)),8000);Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});
     const load=async(force=false)=>{
-      const id=++requestId;setState('loading');
-      try{
-        if(window.CODEMASTER_DEBUG&&new URLSearchParams(location.search).get('boardfail')==='1')throw new Error('Forced leaderboard failure (?boardfail=1).');
-        const result=await withTimeout(fetchLeaderboardTop(3,'all',{refresh:force}),'get_leaderboard');if(!valid(id))return;if(result.error)throw result.error;
-        entries=Array.isArray(result.data)?result.data.slice().sort((a,b)=>Number(a.out_seconds)-Number(b.out_seconds)||String(a.out_finished_at||'').localeCompare(String(b.out_finished_at||''))):[];setState(entries.length?'rows':'empty');
-      }catch(error){if(!valid(id))return;setState('error',error,'get_leaderboard');}
+      const id=++requestId;if(!entries.length)setState('loading');
+      let failure=null;
+      for(let attempt=0;attempt<3;attempt++){
+        if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt===1?1000:3000));
+        if(!valid(id))return;
+        try{
+          if(window.CODEMASTER_DEBUG&&new URLSearchParams(location.search).get('boardfail')==='1')throw new Error('Forced leaderboard failure (?boardfail=1).');
+          const result=await withTimeout(fetchLeaderboardTop(3,'all',{refresh:force||attempt>0}),'get_leaderboard');if(!valid(id))return;if(result.error)throw result.error;
+          entries=Array.isArray(result.data)?result.data.slice().sort((a,b)=>Number(a.out_seconds)-Number(b.out_seconds)||String(a.out_finished_at||'').localeCompare(String(b.out_finished_at||''))):[];
+          if(entries.length)cacheLeaderboardTop(entries);setState(entries.length?'rows':'empty');return;
+        }catch(error){failure=error;}
+      }
+      if(!valid(id))return;
+      if(!entries.length)setState('offline',failure,'get_leaderboard');
     };
+    const cached=readCachedLeaderboardTop();
+    if(cached?.rows?.length){entries=cached.rows.slice(0,3);setState('rows');}
     if(!reduceMotion&&!this.lowPower){card.setAlpha(0);card.y=8;this.tweens.add({targets:card,alpha:1,y:0,duration:250,delay:90,ease:'Sine.easeOut'});}
     load(false);return card;
   }
@@ -1065,7 +1078,7 @@ export class Start extends Phaser.Scene {
   toggleAudio(){this.muted=!this.muted;this.progress.muted=this.muted;localStorage.setItem('codemasterMuted',String(this.muted));this.sound.mute=this.muted;setSceneMuted(this,this.muted);this.save();this.drawSoundIcon();if(!this.muted)audioForScreen(this,this.screen);if(this.screen===3)this.show(3,false);}
   requestSignOut(){
     let modal=null;
-    const performSignOut=async()=>{this.signingOut=true;try{await signOut();}catch(error){this.signingOut=false;throw error;}this.stopRunHeartbeatLoop();if(this.cloudSaveRetryTimer){clearTimeout(this.cloudSaveRetryTimer);this.cloudSaveRetryTimer=null;}clearLeaderboardCache();window.location.replace(window.location.pathname);};
+    const performSignOut=async()=>{this.stopSerunai({fade:150,reason:'sign out'});stopAllExcept(this,[]);this.signingOut=true;try{await signOut();}catch(error){this.signingOut=false;throw error;}this.stopRunHeartbeatLoop();if(this.cloudSaveRetryTimer){clearTimeout(this.cloudSaveRetryTimer);this.cloudSaveRetryTimer=null;}clearLeaderboardCache();window.location.replace(window.location.pathname);};
     const waitForSave=promise=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Progress save timed out.')),6000);Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});
     modal=openModal(this,{title:'Sign out?',message:'Your progress is saved to your account. You can log back in at any time.',icon:'exit',cancelLabel:'Stay signed in',confirmLabel:'Sign out',destructive:true,busyLabel:'Saving your progress...',errorText:'We could not sign you out. Please try again.',maxWidth:480,extraActions:[{id:'retry-save',label:'Try again',hidden:true,onClick:()=>{modal.confirm.textContent='Sign out';modal.confirm.click();}}],onConfirm:async({setMessage,submittedLabel})=>{
       if(submittedLabel==='Sign out anyway'){await performSignOut();return;}
@@ -1105,7 +1118,7 @@ export class Start extends Phaser.Scene {
   }
   createTouchPad(){
     this.touchDirections={};
-    const touchDevice=!!this.sys.game.device.input.touch;
+    const touchDevice=!!this.sys.game.device.input.touch||Number(navigator.maxTouchPoints)>0;
     this.eInteractButton=this.button(1150,590,110,58,'E / Interact',()=>this.handleInteractKey(),true);
     this.eInteractButton.setVisible(false);
     const pad=this.add.container(110,575).setDepth(30);this.ui.add(pad);
@@ -1358,8 +1371,8 @@ export class Start extends Phaser.Scene {
   message(title,body,nextScreen=this.screen){if(this.loadingTarget===this.screen){this.queuedMessages||=[];this.queuedMessages.push({screen:this.screen,title,body,nextScreen});return;}this.ui.add(this.add.rectangle(640,360,1280,720,0x111820,.42).setInteractive());this.rounded(640,360,650,320,0xfff4dc,0x986b3f);this.text(640,270,title,29,'#43291f',{fontStyle:'bold',align:'center'}).setOrigin(.5);this.text(640,350,body,20,'#4b2d22',{align:'center',wordWrap:{width:530}}).setOrigin(.5);const close=()=>this.show(nextScreen,false);this.button(640,455,190,50,'Continue',close);this.confirmAction=close;}
   challenge() { return challenge.call(this); }
   // Mainkan fail serunai sebenar untuk setiap jawapan coding yang betul.
-  playSerunai(){if(this.muted)return;stopStreamTrack(this,'serunai_song');duck(this,.15);this.serunaiSound=playStreamTrack(this,'serunai_song',{volume:.65,onDone:()=>{this.serunaiSound=null;unduck(this);}});}
+  playSerunai(){if(this.muted||this.screen===18||document.hidden)return;const token=this.currentScreenToken;if(window.CODEMASTER_DEBUG)console.info('[serunai] start',{reason:'coding challenge',screen:this.screen,token});stopStreamTrack(this,'serunai_song');duck(this,.15);this.serunaiSound=playStreamTrack(this,'serunai_song',{token,volume:.65,onDone:()=>{if(token!==this.currentScreenToken)return;this.serunaiSound=null;unduck(this);if(window.CODEMASTER_DEBUG)console.info('[serunai] stop',{reason:'track ended',screen:this.screen,token});}});}
   // Lagu berhenti hanya apabila adegan Raja Narai rebah bermula.
-  stopSerunai(){stopStreamTrack(this,'serunai_song');this.serunaiSound=null;unduck(this);}
+  stopSerunai({fade=150,reason='stopped'}={}){const wasPlaying=!!this.serunaiSound;stopStreamTrack(this,'serunai_song',{fade});this.serunaiSound=null;this.serunaiTimers?.forEach(timer=>timer?.remove?.());this.serunaiTimers=[];this.serunaiTimer?.remove?.();this.serunaiTimer=null;this.serunaiMoment?.remove?.();this.serunaiMoment=null;this.serunaiTween?.stop?.();this.serunaiTween=null;unduck(this);if(window.CODEMASTER_DEBUG&&wasPlaying)console.info('[serunai] stop',{reason,screen:this.screen,token:this.currentScreenToken});}
 
 }

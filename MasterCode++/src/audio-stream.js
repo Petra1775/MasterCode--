@@ -83,7 +83,13 @@ export function playStream(scene,key,{volume,loop=false,onDone}={}){
   const entry=makeEntry(scene,key,loop,volume??track.volume,()=>{if(state.extras.get(key)===entry)state.extras.delete(key);onDone?.();});
   state.extras.set(key,entry);startEntry(scene,state,entry,0,0,entry.base);return entry.audio;
 }
-export function stopStream(scene,key){const state=stateFor(scene);const entry=state.extras.get(key);if(!entry)return;state.extras.delete(key);clearAudio(entry.audio);}
+export function stopStream(scene,key,fade=0){const state=stateFor(scene);const entry=state.extras.get(key);if(!entry)return;state.extras.delete(key);if(fade>0)fadeAndClear(scene,entry,fade);else clearAudio(entry.audio);}
+export function stopStreamsExcept(scene,keys=[]){
+  const keep=new Set(keys),state=stateFor(scene);
+  for(const [key,entry] of [...state.extras])if(!keep.has(entry.key)){state.extras.delete(key);fadeAndClear(scene,entry,120);}
+  if(state.ambience&&!keep.has(state.ambience.key)){const old=state.ambience;state.ambience=null;state.ambienceDuck=1;fadeAndClear(scene,old,120);applyBgm(scene,state,150);}
+  if(state.bgm&&!keep.has(state.bgm.key)){const old=state.bgm;state.bgm=null;fadeAndClear(scene,old,120);}
+}
 export function playStreamJingle(scene,key,onDone){
   const state=stateFor(scene),track=trackFor(key);if(!track){onDone?.();return;}
   const previous=state.extras.get('active-jingle');if(previous)clearAudio(previous.audio);

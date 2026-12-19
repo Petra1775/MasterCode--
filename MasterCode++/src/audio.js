@@ -1,4 +1,4 @@
-import { duckStreams, pauseStreams, playStream, playStreamAmbience, playStreamBgm, playStreamJingle, resumeStreams, setStreamsMuted, stopStream, unduckStreams } from './audio-stream.js';
+import { duckStreams, pauseStreams, playStream, playStreamAmbience, playStreamBgm, playStreamJingle, resumeStreams, setStreamsMuted, stopStream, stopStreamsExcept, unduckStreams } from './audio-stream.js';
 
 // Keep the music, ambience and effect paths/levels together for easy tuning.
 // Make sure every track is properly licensed before public deployment.
@@ -129,7 +129,9 @@ export function playAmbience(scene, key, { fade = 300 } = {}) {
   playStreamAmbience(scene,key,{fade});
 }
 
-export function playSfx(scene, key, { rate = 1, volume } = {}) {
+export function playSfx(scene, key, { rate = 1, volume, token = scene.currentScreenToken } = {}) {
+  const screenToken=token;
+  if(screenToken!==scene.currentScreenToken)return null;
   const track=byKey.get(key);
   if(!track||isMuted(scene))return null;
   if(track.type==='stream')return playStream(scene,key,{volume:volume??track.volume});
@@ -138,13 +140,14 @@ export function playSfx(scene, key, { rate = 1, volume } = {}) {
   const state=stateFor(scene);state.pendingSfx??=new Set();
   if(state.pendingSfx.has(key))return null;
   state.pendingSfx.add(key);
-  const play=()=>{state.pendingSfx.delete(key);scene.load.off('loaderror',failed);if(scene.cache?.audio?.exists(key)&&!isMuted(scene))scene.sound.play(key,{rate,volume:volume??track.volume});};
+  const play=()=>{state.pendingSfx.delete(key);scene.load.off('loaderror',failed);if(scene.currentScreenToken===screenToken&&scene.cache?.audio?.exists(key)&&!isMuted(scene))scene.sound.play(key,{rate,volume:volume??track.volume});};
   const failed=file=>{if(file?.key!==key)return;state.pendingSfx.delete(key);scene.load.off('loaderror',failed);warnOnceAudio(key,track.file);};
   scene.load.audio(key,track.file);scene.load.once('filecomplete-audio-'+key,play);scene.load.on('loaderror',failed);scene.load.start();
   return null;
 }
 
-export function playJingle(scene, key, onDone) {
+export function playJingle(scene, key, onDone, token=scene.currentScreenToken) {
+  if(token!==scene.currentScreenToken)return null;
   if(byKey.get(key)?.type!=='jingle'){onDone?.();return;}
   playStreamJingle(scene,key,onDone);
 }
@@ -160,8 +163,14 @@ export function unduck(scene) {
 export function setSceneMuted(scene,value){setStreamsMuted(scene,value);}
 export function pauseSceneAudio(scene){scene.sound?.pauseAll?.();pauseStreams(scene);}
 export function resumeSceneAudio(scene){if(!isMuted(scene))scene.sound?.resumeAll?.();resumeStreams(scene);}
-export function playStreamTrack(scene,key,options){return playStream(scene,key,options);}
-export function stopStreamTrack(scene,key){stopStream(scene,key);}
+export function playStreamTrack(scene,key,{token=scene.currentScreenToken,...options}={}){if(token!==scene.currentScreenToken)return null;return playStream(scene,key,{...options,onDone:()=>{if(token===scene.currentScreenToken)options.onDone?.();}});}
+export function stopStreamTrack(scene,key,{fade=0}={}){stopStream(scene,key,fade);}
+export function setAudioScreenToken(scene,token){stateFor(scene).currentScreenToken=token;}
+export function stopAllExcept(scene,keys=[]){
+  stopStreamsExcept(scene,keys);
+  const keep=new Set(keys);
+  scene.sound?.getAllPlaying?.().forEach(sound=>{if(!keep.has(sound.key))sound.stop?.();});
+}
 function warnOnceAudio(key,file){if(warnedAudioKeys.has(key))return;warnedAudioKeys.add(key);console.warn('Audio failed to load:',key,file);}
 
 export function audioForScreen(scene, screen) {

@@ -47,7 +47,7 @@ void InputData() {           // 3. definition
     cout << "Insert radius: ";
     cin >> radius;
 }` },
-    { type: 'callout', title: 'Note', text: 'UPSI lecture slides use #include <iostream.h> and void main(). Modern C++ compilers expect #include <iostream> and int main(), as used here.' }
+    { type: 'callout', title: 'Note', text: 'Old slides use #include <iostream.h> and void main(). Modern C++ compilers expect #include <iostream> and int main(), as used here.' }
   ]},
   { title: 'Types of user-defined functions', summary: 'There are three types.', sections: [
     { type: 'subheading', text: '(i) Without parameter' },

@@ -1,6 +1,6 @@
 import { duck, playSfx, unduck } from '../audio.js';
 import { HINT_COST, PAK_YONG_REWARD, TOK_WAK_REWARD, canBuyHint } from '../economy.js';
-import { openModal } from '../ui/overlay.js';
+import { element, openModal, panelButton, getOverlayRoot } from '../ui/overlay.js';
 import { openClickTheCoin } from '../minigame.js';
 
 // Question tuple: prompt, choices, correct choice index, explanation, optional code sample.
@@ -27,43 +27,70 @@ export const QUIZ = {
 };
 
 export function quiz(stage) {
-    this.quizAnswered = false;
-    const questions = QUIZ[stage] || [];
-    if (!questions.length) return;
-    let attempt = this.progress.quizAttempt;
-    if (!attempt || attempt.stage !== stage || attempt.index >= questions.length) {
-        attempt = { stage, index: 0, score: 0 };
-        this.progress.quizAttempt = attempt;
-        this.save();
-    }
-    const question = questions[attempt.index];
-    const title = stage === 17 ? 'Quiz 1 · Pak Yong' : 'Quiz 2 · Tok Wak';
-    const panelX = stage === 21 ? 285 : 995;
-    this.quizPanelX = panelX;
-    const questionX = stage === 21 ? 70 : 780;
+    const questions=QUIZ[stage]||[];
+    if(!questions.length)return;
+    let attempt=this.progress.quizAttempt;
+    if(!attempt||attempt.stage!==stage||attempt.index>=questions.length){attempt={stage,index:0,score:0};this.progress.quizAttempt=attempt;this.save();}
+    const question=questions[attempt.index],title=stage===17?'Quiz 1 · Pak Yong':'Quiz 2 · Tok Wak';
     this.hud();
-    this.rounded(panelX, 370, 510, 570, 0xfff4dc, 0x986b3f);
-    this.button(stage === 21 ? 1100 : 150, 82, 190, 36, '← Back to Kota Jelasin', () => this.show(16, false),false,null,true);
-    this.text(panelX, 120, `${title}  ${attempt.index + 1}/${questions.length}`, 20, '#43291f', {
-        fontStyle: 'bold', align: 'center', wordWrap: { width: 450 }
-    }).setOrigin(.5);
-    const difficulty = this.add.text(panelX+190, 120, stage === 17 ? 'Easy' : 'Medium', { fontFamily:'Nunito, Arial, sans-serif',fontSize:'16px',fontStyle:'bold',color:stage===17?'#fff4dc':'#3b2a1a',backgroundColor:stage===17?'#39764a':'#e0a82e',padding:{x:12,y:5}}).setOrigin(.5);
-    this.ui.add(difficulty);
-    this.text(questionX, 185, question[0], 20, '#43291f', { wordWrap: { width: 430 } });
-    if (question[4]) this.text(questionX, 236, question[4], 15, '#203443', { fontFamily: 'Consolas, monospace', wordWrap: { width: 430 }, lineSpacing: 2 });
-    const choiceStart = question[4] ? 340 : 290;
-    const choiceButtons = [];
-    question[1].forEach((choice, index) => choiceButtons.push(this.button(panelX, choiceStart + index * 62, 445, 52,
-        `${String.fromCharCode(65 + index)}. ${choice}`, () => answer.call(this, stage, index, question[2], question, choiceButtons), false, 0xf2e3c5,true)));
-    const hintId=question[5], owned=!!this.progress.hintsBought?.[hintId];
-    const affordable=canBuyHint(this.progress), hasCoins=Number(this.progress.coins||0)>=HINT_COST;
-    const blocked=!owned&&(!hasCoins||!affordable);
-    const hintLabel=owned?'View hint':(!hasCoins?'Not enough coins':(!affordable?'Keep your coins':'Hint · 5 coins'));
-    const hintButton=this.button(panelX,580,220,42,hintLabel,()=>openQuestionHint(this,question),false,owned?0x6b9b70:(blocked?0xd9c8a7:0xf2dfb8),true);
-    this.quizHintButton=hintButton;
-    if(blocked){hintButton.setAlpha(.72);const hit=hintButton.getAt(0);hit?.setInteractive({useHandCursor:true});hit?.on('pointerover',()=>this.showToast(hasCoins?'Save your coins: you still need them for the Kijang and the boat ticket.':'You need 5 coins to buy a hint.'));}
-    if(window.CODEMASTER_DEBUG) checkQuizLayout(stage,panelX,questionX,choiceStart);
-    this.quizScore = this.text(panelX, 620, `Score ${attempt.score}/${questions.length}  ·  Lives ${this.progress.hearts}`, 15, '#765334', { align: 'center' }).setOrigin(.5);
+    this.backButton('Back to Kota Jelasin',()=>this.show(16,false));
+    const validation=questions.map(item=>Array.isArray(item)&&typeof item[0]==='string'&&Array.isArray(item[1])&&item[1].length===4&&Number.isInteger(item[2])&&item[2]>=0&&item[2]<4&&typeof item[3]==='string'&&item[3].trim()&&typeof item[6]==='string'&&item[6].trim());
+    const validQuestion=!!validation[attempt.index];
+    if(window.CODEMASTER_DEBUG)console.info('Quiz data validation',stage,validation);
+    validation.forEach((valid,index)=>{if(!valid)console.warn('Invalid quiz question data',stage,index,questions[index]);});
+    const root=element('div','cm-quiz-overlay');root.setAttribute('role','region');root.setAttribute('aria-label',title);
+    const panel=element('section','cm-quiz-panel');panel.tabIndex=-1;
+    const header=element('header','cm-quiz-header');
+    const heading=element('h2','cm-quiz-title',`${title}  ${attempt.index+1}/${questions.length}`);
+    const difficulty=element('span',`cm-quiz-difficulty ${stage===17?'is-easy':'is-medium'}`,stage===17?'Easy':'Medium');
+    const stats=element('div','cm-quiz-stats',`Score ${attempt.score}/${questions.length} · Lives ${this.progress.hearts}`);
+    header.append(heading,difficulty,stats);
+    const body=element('div','cm-quiz-body');
+    const footer=element('footer','cm-quiz-footer');
+    const hintRow=element('div','cm-quiz-hint-row');
+    const hintId=question?.[5],owned=!!this.progress.hintsBought?.[hintId],hasCoins=Number(this.progress.coins||0)>=HINT_COST,affordable=canBuyHint(this.progress);
+    const hintLabel=owned?'View hint':(!hasCoins||!affordable?'Not enough coins':'Hint · 5 coins');
+    const hintButton=panelButton(hintLabel,()=>openQuestionHint(this,question),'secondary');hintButton.classList.add('cm-quiz-hint');
+    hintRow.append(hintButton);
+    if(!owned&&(!hasCoins||!affordable))hintRow.append(panelButton('Earn coins',()=>openClickTheCoin(this),'primary'));
+    const next=panelButton(attempt.index===questions.length-1?'Finish':'Next →',()=>{if(selected===null)return;this.domForm?.destroy?.();recordQuizAnswer(this,stage,selected,question[2]);},'primary');next.disabled=true;next.classList.add('cm-quiz-next');
+    footer.append(hintRow,next);
+    const destroy=()=>{root.remove();if(this.domForm?.node===root)this.domForm=null;document.removeEventListener('keydown',onKey,true);};
+    let selected=null;
+    const renderFallback=()=>{
+      const card=element('section','cm-quiz-feedback is-error');card.append(element('h3','cm-quiz-feedback__title','This question could not be loaded.'));
+      const actions=element('div','cm-quiz-fallback-actions');
+      actions.append(panelButton('Reload question',()=>this.show(stage,false),'primary'),panelButton('Back',()=>this.show(16,false),'secondary'));card.append(actions);body.replaceChildren(card);
+    };
+    if(validQuestion){
+      try{
+        const prompt=element('p','cm-quiz-question',question[0]);body.append(prompt);
+        if(question[4])body.append(element('pre','cm-quiz-code',question[4]));
+        const options=element('div','cm-quiz-options');
+        const feedback=element('section','cm-quiz-feedback');feedback.setAttribute('aria-live','polite');feedback.append(element('div','cm-quiz-feedback__head',''),element('p','cm-quiz-feedback__answer',''),element('p','cm-quiz-feedback__why',''));
+        question[1].forEach((copy,index)=>{
+          const button=element('button','cm-quiz-option');button.type='button';button.dataset.choice=String(index);
+          button.append(element('span','cm-quiz-option__letter',String.fromCharCode(65+index)),element('span','cm-quiz-option__copy',copy),element('span','cm-quiz-option__mark',''));
+          button.addEventListener('click',()=>{
+            if(selected!==null)return;selected=index;const correct=Number(index)===Number(question[2]);playSfx(this,correct?'sfx_correct':'sfx_wrong');
+            options.querySelectorAll('button').forEach((option,i)=>{option.disabled=true;if(i===Number(question[2])){option.classList.add('is-correct');option.querySelector('.cm-quiz-option__mark').textContent='✓';}else if(i===selected){option.classList.add('is-wrong');option.querySelector('.cm-quiz-option__mark').textContent='×';}});
+            feedback.classList.add('is-visible',correct?'is-success':'is-error');feedback.querySelector('.cm-quiz-feedback__head').textContent=correct?'✓  Correct!':'!  Not quite';feedback.querySelector('.cm-quiz-feedback__answer').textContent=`Answer: ${question[1][question[2]]}`;feedback.querySelector('.cm-quiz-feedback__why').textContent=question[3];next.disabled=false;
+          });options.append(button);
+        });
+        body.append(options,feedback);
+      }catch(error){console.error('Quiz question render failed:',error);renderFallback();}
+    }else{console.warn('Invalid quiz question data',stage,attempt.index,question);renderFallback();}
+    panel.append(header,body,footer);root.append(panel);getOverlayRoot().append(root);
+    const onKey=event=>{if(!root.isConnected)return;event.stopPropagation();if(/^[1-4a-d]$/i.test(event.key)&&selected===null){event.preventDefault();const i=/^[1-4]$/.test(event.key)?Number(event.key)-1:event.key.toLowerCase().charCodeAt(0)-97;optionsButton(i)?.click();}else if(event.key==='Enter'&&selected!==null&&!next.disabled){event.preventDefault();next.click();}else if(['a','b','c','d','1','2','3','4','Enter'].includes(event.key)){event.preventDefault();}};
+    const stopKeyup=event=>event.stopPropagation();
+    const optionsButton=i=>body.querySelector(`.cm-quiz-option[data-choice="${i}"]`);
+    document.addEventListener('keydown',onKey,true);
+    document.addEventListener('keyup',stopKeyup,true);
+    document.addEventListener('keypress',stopKeyup,true);
+    const cleanupKeys=()=>{document.removeEventListener('keydown',onKey,true);document.removeEventListener('keyup',stopKeyup,true);document.removeEventListener('keypress',stopKeyup,true);};
+    const oldDestroy=destroy;
+    this.domForm={node:root,destroy:()=>{cleanupKeys();oldDestroy();}};
+    if(window.CODEMASTER_DEBUG)requestAnimationFrame(()=>{const rows=[panel,header,body,footer].map(node=>({name:node.className,height:node.getBoundingClientRect().height}));if(rows.some(row=>row.height<=0))console.warn('Quiz row height issue',rows);});
 }
 
 function openQuestionHint(scene, question) {
@@ -89,17 +116,9 @@ function openHint(scene,hint) {
 }
 
 export function answer(stage, choice, correct, question, choiceButtons) {
-    if (this.quizAnswered) return;
-    this.quizAnswered = true;
-    this.quizHintButton?.setVisible(false);
-    this.quizScore?.setVisible(false);
-    const right = Number(choice) === Number(correct);
-    playSfx(this, right ? 'sfx_correct' : 'sfx_wrong');
-    choiceButtons.forEach((button,index) => { const rect=button.getAt(0); rect.disableInteractive(); if(index===correct)rect.setFillStyle(0x6b9b70); else if(index===choice&&!right)rect.setFillStyle(0xc85c50); });
-    const panelX = this.quizPanelX ?? 640;
-    this.text(panelX, 560, right ? 'Correct!' : 'Not quite', 19, right ? '#367746' : '#9b382f', { fontStyle:'bold', align:'center' }).setOrigin(.5);
-    this.text(panelX, 592, `Answer: ${question[1][correct]}. ${question[3]}`, 16, '#4b2d22', { align:'center', wordWrap:{width:445}, lineSpacing:2 }).setOrigin(.5);
-    this.button(panelX, 640, 170, 40, 'Next →', () => { this.quizAnswered=false; recordQuizAnswer(this,stage,choice,correct); },false,null,true);
+    // Retained for the scene facade; quiz answers now render inside the DOM panel.
+    if(this.domForm?.node?.classList.contains('cm-quiz-overlay'))return;
+    return recordQuizAnswer(this,stage,choice,correct);
 }
 
 function checkQuizLayout(stage,panelX,questionX,choiceStart){

@@ -97,3 +97,14 @@
 .public-podium__name{font-weight:900}
 .public-podium__time{white-space:nowrap}
 @media(max-width:519px){.public-podium__entry,.public-podium__entry--1{grid-template-columns:minmax(0,1fr) auto;min-height:64px}.public-podium__name{grid-column:1}.public-podium__time{grid-column:2}}
+
+/* Mobile viewport, safe areas, and touch targets. */
+html,body{min-height:100%;overflow-x:clip;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+#game-shell{height:100vh;height:100dvh;overscroll-behavior:none}
+#game-container{touch-action:manipulation}
+#game-container{width:min(100%,177.78dvh);height:min(100%,56.25vw);max-width:100%;max-height:100%}
+#game-container:fullscreen,#game-container:-webkit-full-screen{height:100vh;height:100dvh;width:100vw}
+#ui-root :is(button,a,input,textarea,select,[role="button"]){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#ui-root>.cm-quiz-overlay{pointer-events:none}
+.cm-quiz-overlay,.cm-overlay,.cm-code-challenge,.cm-mini-overlay{max-height:100dvh;overscroll-behavior:contain}
+@media(max-width:700px){#game-shell{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.cm-button{min-height:44px}}

@@ -21,7 +21,7 @@ export function getSupabase() {
                 try {
                     const { createClient } = await import(source);
                     clientLoadError = null;
-                    return createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                    return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } });
                 } catch (error) {
                     clientLoadError = error;
                     console.warn(`Could not load Supabase SDK from ${source}.`, error);

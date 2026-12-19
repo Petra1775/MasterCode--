@@ -132,7 +132,7 @@ export function drawGuide(scene) {
         ['move', 'Move', 'Use the arrow keys or WASD. On a touch screen, use the on-screen D-pad.'],
         ['interact', 'Interact', 'Walk near a door, character or object and press E (or the E button on touch) when the prompt appears.'],
         ['quiz', 'Quizzes', 'Choose an answer. A correct answer earns coins or story items; a wrong answer costs a heart.'],
-        ['lightbulb', 'Quiz hints', 'Hints: spend 5 coins to get a hint during quizzes. Each question hint can be bought once and viewed again for free.'],
+        ['lightbulb', 'Quiz and coding hints', 'Quiz hints cost 5 coins and coding hints cost 10 coins. Each hint can be bought once and viewed again for free.'],
         ['coin', 'Click the Coin', 'Click the Coin: play unlimited rounds to earn coins for hints.'],
         ['code', 'Function challenge', 'Write C++ functions to complete each task. Use the hints if you get stuck.'],
         ['progress', 'Progress', 'Press P to see your coins, XP, items and badges.'],

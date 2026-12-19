@@ -1,4 +1,4 @@
-import { authErrorMessage, currentUser, freshProgress, loadProgress, resetPassword, saveProgress, signIn, signUp } from './progress.js';
+import { authErrorMessage, currentUser, exchangeRecoveryCode, freshProgress, loadProgress, recoverySession, resetPassword, saveProgress, signIn, signOut, signUp, updatePassword } from './progress.js';
 import { normalizeInventory } from './items.js';
 import { SUPABASE_URL } from './config.js';
 
@@ -23,6 +23,9 @@ let mode = 'signup';
 let booting = false;
 let landingScrollPosition = 0;
 let returningAccountUser = null;
+let recoveryForm = null;
+let resetCooldown = 0;
+let resetCooldownTimer = null;
 
 function showAuth({pushHistory=true,nextMode=mode}={}){
   if(!landing.hidden)landingScrollPosition=window.scrollY;
@@ -214,9 +217,57 @@ password.addEventListener('input',()=>{
 });
 async function sendPasswordReset(){
   const value=email.value.trim();if(!value||!/^\S+@\S+\.\S+$/.test(value)){setError('email',value?'Enter a valid email address.':'Enter your email address first.');email.focus();return;}
-  status.classList.remove('is-error','is-success');status.textContent='Sending reset link…';
-  try{const sent=await resetPassword(value);status.classList.toggle('is-success',sent);status.classList.toggle('is-error',!sent);status.textContent=sent?'If an account exists for that email, a reset link has been sent.':'Password reset is unavailable right now.';}
-  catch(error){status.classList.add('is-error');status.textContent=error.message||'Password reset is unavailable right now.';}
+  if(resetCooldown>0)return;
+  const button=auth.querySelector('.auth-forgot');button.disabled=true;status.classList.remove('is-error','is-success');status.textContent='Sending reset link…';
+  try{await resetPassword(value,`${location.origin}${location.pathname}`);status.classList.add('is-success');status.textContent='If an account exists for that email, a reset link has been sent.';startResetCooldown();}
+  catch(error){status.classList.add('is-error');const limited=/rate|too many|429/i.test(`${error?.message||''} ${error?.code||''}`);status.textContent=limited?'Too many requests. Please wait a few minutes and try again.':'We could not reach the server. Please check your internet connection and try again.';if(limited)startResetCooldown();else button.disabled=false;}
+}
+function startResetCooldown(){resetCooldown=60;const button=auth.querySelector('.auth-forgot');button.disabled=true;const update=()=>{if(!button.isConnected)return;button.textContent=resetCooldown>0?`Resend in ${resetCooldown}s`:'Forgot password?';if(resetCooldown<=0){button.disabled=false;clearInterval(resetCooldownTimer);resetCooldownTimer=null;}};update();clearInterval(resetCooldownTimer);resetCooldownTimer=setInterval(()=>{resetCooldown-=1;update();},1000);}
+
+function clearRecoveryUrl(){const cleanQuery=new URLSearchParams(location.search);['code','error','error_code','error_description','error_uri','token_hash','type'].forEach(key=>cleanQuery.delete(key));history.replaceState({cmView:'auth',mode:'login'},'',`${location.pathname}${cleanQuery.toString()?`?${cleanQuery}`:''}#login`);}
+function showRecoveryError(){
+  auth.hidden=false;landing.hidden=true;setMode('login',{focus:false,writeHash:false});form.hidden=true;auth.querySelector('.auth-tabs').hidden=true;
+  auth.querySelector('h2').textContent='Reset link expired';auth.querySelector('.auth-subtitle').textContent='This reset link has expired or was already used. Request a new one.';
+  let view=auth.querySelector('.auth-recovery');if(!view){view=document.createElement('div');view.className='auth-form auth-recovery';auth.querySelector('.auth-content').append(view);}
+  view.replaceChildren();const button=document.createElement('button');button.type='button';button.className='auth-submit';button.textContent='Back to Forgot password?';button.addEventListener('click',()=>{form.hidden=false;auth.querySelector('.auth-tabs').hidden=false;setMode('login',{focus:false});email.focus({preventScroll:true});});view.append(button);
+}
+function showRecoveryForm(user){
+  auth.hidden=false;landing.hidden=true;setMode('login',{focus:false,writeHash:false});auth.querySelector('.auth-tabs').hidden=true;form.hidden=true;
+  auth.querySelector('h2').textContent='Set a new password';auth.querySelector('.auth-subtitle').textContent='Choose a new password for your account.';
+  let view=auth.querySelector('.auth-recovery');if(!view){view=document.createElement('form');view.className='auth-form auth-recovery';view.noValidate=true;auth.querySelector('.auth-content').append(view);}
+  view.replaceChildren();
+  const field=(name,label)=>{const group=document.createElement('div');group.className='auth-field-group';const caption=document.createElement('label');caption.textContent=label;const wrap=document.createElement('div');wrap.className='auth-password-wrap';const input=document.createElement('input');input.name=name;input.type='password';input.autocomplete='new-password';input.minLength=8;input.required=true;input.setAttribute('aria-label',label);const eye=document.createElement('button');eye.type='button';eye.className='auth-eye';eye.textContent='Show';eye.setAttribute('aria-label',`Show ${label.toLowerCase()}`);wrap.append(input,eye);const error=document.createElement('span');error.className='auth-error';error.setAttribute('role','alert');group.append(caption,wrap,error);return {group,input,error};};
+  const next=field('newPassword','New password'),confirm=field('confirmPassword','Confirm password');
+  const meter=document.createElement('div');meter.className='auth-strength';meter.setAttribute('aria-hidden','true');meter.append(document.createElement('span'));
+  const message=document.createElement('div');message.className='auth-status';message.setAttribute('role','status');
+  const submitButton=document.createElement('button');submitButton.type='submit';submitButton.className='auth-submit';submitButton.textContent='Update password';
+  view.append(next.group,meter,confirm.group,submitButton,message);
+  next.input.addEventListener('input',()=>{const v=next.input.value,score=(v.length>=8?1:0)+(/[A-Za-z]/.test(v)&&/\d/.test(v)?1:0)+(/[^A-Za-z0-9]/.test(v)?1:0);meter.dataset.level=v?score<2?'weak':score<3?'okay':'strong':'';});
+  view.addEventListener('submit',async event=>{event.preventDefault();message.textContent='';message.className='auth-status';let invalid=false;const pass=next.input.value;if(pass.length<8){next.error.textContent='Use a password with at least 8 characters.';next.input.setAttribute('aria-invalid','true');invalid=true;}else{next.error.textContent='';next.input.removeAttribute('aria-invalid');}if(confirm.input.value!==pass){confirm.error.textContent='Passwords do not match.';confirm.input.setAttribute('aria-invalid','true');invalid=true;}else{confirm.error.textContent='';confirm.input.removeAttribute('aria-invalid');}if(invalid)return;submitButton.disabled=true;submitButton.textContent='Updating…';try{await updatePassword(pass);await signOut();clearRecoveryUrl();view.hidden=true;form.hidden=false;auth.querySelector('.auth-tabs').hidden=false;setMode('login',{focus:false,writeHash:false});if(user?.email)email.value=user.email;status.classList.add('is-success');status.textContent='Password updated. Please log in with your new password.';if(!matchMedia('(pointer: coarse)').matches)password.focus({preventScroll:true});}catch(error){message.classList.add('is-error');message.textContent=error?.message||'We could not update your password. Please request a new reset link.';}finally{submitButton.disabled=false;submitButton.textContent='Update password';}});
+  if(!matchMedia('(pointer: coarse)').matches)requestAnimationFrame(()=>next.input.focus({preventScroll:true}));
+}
+async function handleRecoveryLink(){
+  if(!window.CODEMASTER_RECOVERY_PENDING)return false;
+  auth.hidden=false;landing.hidden=true;
+  const query=new URLSearchParams(location.search),hash=new URLSearchParams(location.hash.replace(/^#/,''));
+  try{
+    const errorCode=query.get('error_code')||hash.get('error_code')||query.get('error')||hash.get('error');
+    if(errorCode){clearRecoveryUrl();showRecoveryError();return true;}
+    let exchangeError=null;
+    if(query.has('code')){
+      try{await exchangeRecoveryCode(query.get('code'));}
+      catch(error){exchangeError=error;}
+    }
+    const {client,session}=await recoverySession();
+    // Supabase may already have exchanged the PKCE code during client startup.
+    // Trust the resulting session even if our explicit exchange reports that
+    // the one-use code has already been consumed.
+    if(exchangeError&&!session)throw exchangeError;
+    if(!session){clearRecoveryUrl();showRecoveryError();return true;}
+    clearRecoveryUrl();showRecoveryForm(session.user);
+    client?.auth.onAuthStateChange((event,data)=>{if(event==='PASSWORD_RECOVERY'&&data?.user)showRecoveryForm(data.user);});
+    return true;
+  }catch(error){console.error('Password recovery link could not be processed:',error);clearRecoveryUrl();showRecoveryError();return true;}
 }
 
 form.addEventListener('submit',async event=>{
@@ -252,7 +303,7 @@ window.codeMasterRequireLogin=()=>{
 };
 window.codeMasterExitToLanding=returnToLanding;
 
-setMode('signup',{focus:false,writeHash:false});
+setMode(location.hash==='#login'?'login':'signup',{focus:false,writeHash:false});
 window.addEventListener('popstate',event=>{
   if(event.state?.cmView==='auth'){
     const hashMode=location.hash==='#login'?'login':'signup';
@@ -260,3 +311,4 @@ window.addEventListener('popstate',event=>{
   }else showLanding();
 });
 refreshStartButton();
+handleRecoveryLink();

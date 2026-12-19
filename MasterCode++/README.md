@@ -111,13 +111,35 @@ The leaderboard lists only `game_runs` records with status `finished`. In the Su
    order by p.proname;
    ```
 
-4. Open the game while signed in. Add `?debug=1` to the page URL to see leaderboard RPC names, row counts, and full error details in the browser console. If the leaderboard is not configured, the home card shows a setup or connection message and a **Retry** control.
+4. Open the game while signed in. Add `?debug=1` to the page URL to see leaderboard RPC names, row counts, and full error details in the browser console. The home preview uses neutral placeholders when it cannot load data; the full leaderboard overlay contains the Retry control.
+
+The in-game home preview requests the same `get_leaderboard` RPC as the full leaderboard, with `p_limit = 3` and `p_period = 'all'`. It shows a cached top three while refreshing, then keeps that last good result if the network is unavailable. The home preview has no Retry button; use **See more** to open the full board and retry there.
 
 The Welcome page calls only `get_top3()` anonymously, so it can display the three fastest finishers without exposing the full table. To mask leaderboard names, open `get_top3()` in `supabase/leaderboard.sql` (and the matching function in `supabase-schema.sql`), change `v_mask_names boolean := false` to `true`, then run the updated function definition in the SQL Editor. Masking returns the first three characters (or first character for short names) followed by `***`.
 
 Signed-in players can open the full board from the Home screen, Progress, or by pressing **L**. The board offers all-time and last-seven-days results. Runs are timed by server heartbeats while the game is visible and online; a result is accepted after at least three active minutes. To include legacy accounts whose saved progress already has `gameComplete: true`, open [`supabase/backfill_runs.sql`](supabase/backfill_runs.sql) in the SQL Editor. Review and run its SELECT preview first, then run the INSERT query. It reads `gameComplete`, `startedAt`, `completedAt`, `username`, `xp`, `coins`, and `hearts` from `game_progress.progress`, and skips anyone who already has a finished run. Backfilled time is estimated from the saved start and completion timestamps, so it may include time when the player was inactive. The `finish_run` minimum is set in one place as `v_min_seconds := 180`; change it to `20` only for testing, then run the updated function definition in the SQL Editor.
 
 The Congratulations screen shows the official time, rank, and whether the time is a new personal best. If a submission fails, use **Retry** or reopen the leaderboard; the game keeps the result pending in the account progress until it can retry.
+
+## Password reset setup
+
+1. In the Supabase Dashboard, open **Authentication → URL Configuration**.
+2. Set **Site URL** to `https://mastercode-seven.vercel.app/`.
+3. Under **Redirect URLs**, allow `https://mastercode-seven.vercel.app/**`, `http://127.0.0.1:5500/**`, and `http://localhost:5500/**`. Add another local port only if your development server uses a different one.
+4. Open **Authentication → Email Templates → Reset Password** and confirm the email contains the Supabase confirmation URL (`{{ .ConfirmationURL }}`) so the link returns to the game. Save any template changes.
+5. Supabase's default email sending rate limit is low. Use the visible resend countdown, wait a few minutes after a rate-limit message, and check Spam/Junk as well as Inbox.
+
+Manual recovery check: request a reset from **Log in → Forgot password?**, open the email link in the same browser, enter and confirm a new password, then log in with that password. Also test an expired or already-used link; it should offer a route back to Forgot password.
+
+## Phone, tablet, and laptop checks
+
+Use Chrome DevTools device mode and test these viewports at 100% and 150% browser zoom. Confirm there is no horizontal page scrolling, clipped control, or overlapping text on the touched screens (quiz, coding challenge, hint popups, auth, home leaderboard, Game Over, and completion):
+
+- iPhone SE landscape: 667×375; iPhone 14/15 landscape: 844×390 and portrait: 390×844.
+- Android portrait: 360×800; landscape: 800×360.
+- iPad landscape: 1024×768; portrait: 768×1024 and 820×1180; split view: 320–700 px wide.
+- Laptop: 1366×768 and 1920×1080.
+- On a phone, open the coding editor and focus it with the software keyboard visible; confirm the caret and Check Code/Hint controls remain reachable. Check D-pad/interact buttons by touch and confirm the rotate hint is dismissible in portrait.
 
 ## Optional audio compression
 
