@@ -53,12 +53,12 @@ export function openLeaderboard(scene, { onClose } = {}) {
   if (scene.progress?.runSubmissionPending && !scene.progress.runSubmitted) scene.submitRunResult?.();
   const returnScreen = scene.screen;
   const panel = openPanel(scene, {
-    title: 'Fastest Finishers', subtitle: 'Who rescued Princess Saadong the quickest?',
+    title: 'Leaderboard', subtitle: 'Who rescued Princess Saadong the quickest?',
     closeLabel: returnScreen === 3 ? '← Main card' : '← Back',
     onClose: onClose || (() => scene.show(returnScreen, false))
   });
   panel.root.classList.add('cm-leaderboard-overlay');
-  panel.root.setAttribute('aria-label', 'Fastest Finishers leaderboard');
+  panel.root.setAttribute('aria-label', 'Leaderboard');
   const controls = element('div', 'cm-lb-controls');
   const tabs = element('div', 'cm-lb-tabs');
   const allTab = panelButton('All time', () => load('all', true), 'secondary');

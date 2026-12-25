@@ -3,8 +3,6 @@ import { getSupabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 const queryCache = new Map();
 const CACHE_MS = 60_000;
 const PUBLIC_TOP3_CACHE_KEY = 'codemaster-public-top3-v1';
-const HOME_TOP3_CACHE_KEY = 'cm_top3';
-const HOME_TOP3_CACHE_MS = 10 * 60 * 1000;
 async function rpc(name, args = {}) {
     try {
         const client = await getSupabase();
@@ -26,10 +24,6 @@ async function cached(key, load, refresh = false) {
     return result;
 }
 export function clearLeaderboardCache() { queryCache.clear(); }
-export function readCachedLeaderboardTop(){
-    try{const value=JSON.parse(localStorage.getItem(HOME_TOP3_CACHE_KEY)||'null');if(!Array.isArray(value?.rows))return null;return {rows:value.rows,fresh:Date.now()-Number(value.at||0)<HOME_TOP3_CACHE_MS};}catch{return null;}
-}
-export function cacheLeaderboardTop(rows){try{localStorage.setItem(HOME_TOP3_CACHE_KEY,JSON.stringify({at:Date.now(),rows}));}catch{}}
 function readPublicTop3SessionCache() {
     try {
         const saved = JSON.parse(sessionStorage.getItem(PUBLIC_TOP3_CACHE_KEY) || 'null');

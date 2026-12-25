@@ -56,7 +56,7 @@ This is a static HTML/JavaScript project, not a Next.js app.
 - **Enter** or click **Continue:** advance dialogue.
 - **C:** open the Raja Abdullah mission checklist.
 - **P** or **Progress:** open progress and inventory.
-- **L:** open the Fastest Finishers leaderboard.
+- **L:** open the leaderboard.
 - **Esc:** return to the main menu.
 
 ## Adventure flow
@@ -116,7 +116,7 @@ Email addresses are not case sensitive, passwords are.
 
 The browser loads the Supabase JavaScript SDK from a CDN, so account sign-in requires an internet connection. If the SDK or network is unavailable, the account page displays a connection message and the game remains locked until the player can sign in.
 
-### Fastest Finishers leaderboard
+### Leaderboard
 
 The leaderboard lists each player's best `game_runs` row with status `finished`. The browser can read a player's own results and call the approved functions, but it has no direct permission to insert, update, or delete run records.
 
@@ -136,11 +136,11 @@ The leaderboard lists each player's best `game_runs` row with status `finished`.
    order by p.proname;
    ```
 
-4. Open the game while signed in. Add `?debug=1` to the page URL to see leaderboard RPC names, row counts, and full error details in the browser console. The home preview keeps cached top-three data or shows neutral offline placeholders; the full leaderboard overlay contains the Retry control.
+4. Open the game while signed in. Add `?debug=1` to the page URL to see leaderboard RPC names, row counts, and full error details in the browser console. The home screen shows a static Leaderboard card and makes no leaderboard request. Open it to view current results.
 
-The in-game home preview requests the same `get_leaderboard` RPC as the full leaderboard, with `p_limit = 3` and `p_period = 'all'`. It shows a cached top three while refreshing, then keeps that last good result if the network is unavailable. The home preview has no Retry button; use **See more** to open the full board and retry there.
+The home Leaderboard card does not fetch or cache player data. Select **Open Leaderboard** to open the full board, which loads current results and provides its own Retry control.
 
-The Welcome page calls only `get_top3()` anonymously, so it can display the three fastest finishers without exposing the full table. `get_top3()` in `supabase/leaderboard_v2.sql` returns display names; only those names and completion times are shown publicly.
+The Welcome page calls only `get_top3()` anonymously, so it can display the three fastest completed runs without exposing the full table. `get_top3()` in `supabase/leaderboard_v2.sql` returns display names; only those names and completion times are shown publicly.
 
 Signed-in players can open the full board from the Home screen, Progress, or by pressing **L**. The board offers all-time and Malaysia calendar-week results (Monday 00:00 through the following Monday 00:00). Runs are timed by server heartbeats while the game is visible and online; a result is accepted after at least three active minutes. To include legacy accounts whose saved progress already has `gameComplete: true`, open [`supabase/backfill_runs.sql`](supabase/backfill_runs.sql) in the SQL Editor. Review and run its SELECT preview first, then run the INSERT query. It reads `gameComplete`, `startedAt`, `completedAt`, `username`, `xp`, `coins`, and `hearts` from `game_progress.progress`, and skips anyone who already has a finished run. Backfilled time is estimated from the saved start and completion timestamps, so it may include time when the player was inactive. The `finish_run` minimum is set in one place as `v_min_seconds := 180`; change it to `20` only for testing, then run the updated function definition in the SQL Editor.
 
@@ -158,7 +158,7 @@ Manual recovery check: request a reset from **Log in → Forgot password?**, ope
 
 ## Phone, tablet, and laptop checks
 
-Use Chrome DevTools device mode and test these viewports at 100% and 150% browser zoom. Confirm there is no horizontal page scrolling, clipped control, or overlapping text on the touched screens (quiz, coding challenge, hint popups, auth, home leaderboard, Game Over, and completion):
+Use Chrome DevTools device mode and test these viewports at 100% and 150% browser zoom. The phone rotation keeps a plain 2D `rotate(90deg)` transform and does not promote the stage with `will-change` or `translateZ`, avoiding an extra transformed text layer. Test home layout at rotated 780x360 and 740x300, landscape 667x375, 844x390, 1280x720, and 1920x1080.  Confirm there is no horizontal page scrolling, clipped control, or overlapping text on the touched screens (quiz, coding challenge, hint popups, auth, home Leaderboard card, Game Over, and completion):
 
 - iPhone SE landscape: 667×375; iPhone 14/15 landscape: 844×390 and portrait: 390×844.
 - Android portrait: 360×800; landscape: 800×360.

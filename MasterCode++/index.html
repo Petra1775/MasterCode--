@@ -17,9 +17,6 @@
   <title>CodeMaster++ — Learn C++ through an adventure</title>
   <link rel="icon" href="thumbnail.png" type="image/png">
   <link rel="manifest" href="manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap&v=20261224151220" rel="stylesheet">
   <link rel="stylesheet" href="landing.css?v=20261224151220">
   <link rel="stylesheet" href="src/ui/overlay.css?v=20261224151220">
 </head>
@@ -53,10 +50,10 @@
         <p class="hero-description">Learn modular programming and C++ functions in a world inspired by Malay heritage, and help rescue Princess Saadong.</p>
         <button id="start-game" class="primary-button" type="button">Start Playing</button>
       </div>
-      <a class="scroll-cue" href="#fastest-finishers">Discover the adventure ↓</a><a class="hero-hall-link" href="#fastest-finishers">Hall of Fame</a>
+      <a class="scroll-cue" href="#leaderboard">Discover the adventure ↓</a><a class="hero-hall-link" href="#leaderboard">Leaderboard</a>
     </section>
-    <section id="fastest-finishers" class="public-leaderboard" aria-labelledby="public-leaderboard-title">
-      <div class="public-leaderboard__heading"><p class="eyebrow">HALL OF FAME</p><h2 id="public-leaderboard-title">Fastest Finishers</h2><p>Who rescued Princess Saadong the quickest?</p></div>
+    <section id="leaderboard" class="public-leaderboard" aria-labelledby="public-leaderboard-title">
+      <div class="public-leaderboard__heading"><p class="eyebrow">LEADERBOARD</p><h2 id="public-leaderboard-title">Leaderboard</h2><p>Who rescued Princess Saadong the quickest?</p></div>
       <div id="public-podium" class="public-podium" aria-live="polite" hidden></div>
       <p id="public-leaderboard-empty" class="public-leaderboard__empty" hidden>No champions yet. Be the first to rescue Princess Saadong!</p>
       <div class="public-leaderboard__teaser"><p><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg><span>Want to know more? Let's play to unlock the full leaderboard.</span></p><button class="primary-button" type="button" data-start-playing>Let's Play</button></div>
@@ -180,7 +177,7 @@
       const reload = document.createElement('button');
       reload.type = 'button';
       reload.textContent = 'Reload';
-      Object.assign(reload.style, { minHeight: '46px', padding: '8px 24px', border: '1px solid #e0a82e', borderRadius: '8px', background: '#e0a82e', color: '#2a1d14', font: '800 1rem Nunito, Arial, sans-serif', cursor: 'pointer' });
+      Object.assign(reload.style, { minHeight: '46px', padding: '8px 24px', border: '1px solid #e0a82e', borderRadius: '8px', background: '#e0a82e', color: '#2a1d14', font: '700 1rem Nunito, Arial, sans-serif', cursor: 'pointer' });
       reload.addEventListener('click', () => location.reload());
       panel.append(message, reload);
       screen.append(panel);

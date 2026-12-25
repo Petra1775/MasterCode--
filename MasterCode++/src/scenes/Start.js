@@ -9,16 +9,17 @@ import { AUDIO_FILES, audioForScreen, duck, enterScreen as enterAudioScreen, loa
 import { element, getOverlayRoot, iconSvg, openPanel, openModal, panelButton } from '../ui/overlay.js';
 import { normalizeInventory } from '../items.js';
 import { KIJANG_PRICE, TICKET_PRICE, RAJA_GIFT } from '../economy.js';
-import { cacheLeaderboardTop, clearLeaderboardCache, fetchLeaderboardTop, finishRun, formatDuration, getMyRank, heartbeat, readCachedLeaderboardTop, startRun } from '../leaderboard.js';
+import { clearLeaderboardCache, finishRun, getMyRank, heartbeat, startRun } from '../leaderboard.js';
 import { openLeaderboard as openLeaderboardPanel } from '../leaderboard-ui.js';
 import { openClickTheCoin } from '../minigame.js';
 import { applyReward, canBuy, canEnter, fullReset as createFreshRun, getMissionState, objectiveFor, migrateProgress } from '../gamelogic.js';
 import { normalizeBadges } from '../badges.js';
+import { TYPOGRAPHY, stageTextResolution } from '../typography.js';
 
 const NAMES = ['Create account','Login','Home','Progress','Guide','Profile','Function notes: basics','Function notes: types','Function notes: declaration','Function notes: examples','Function notes: scope and mistakes','Your room','Village request','Jelasin Palace','Main mission','Kota Jelasin','Pak Yong quiz','Game over','Village shop','Inside shop','Tok Wak quiz','Harbor','Island route','Harbor Ayutthaya','Capital','King Narai','Function challenge','King Narai faints','Cucuk Sanggul','Princess Saadong','Congratulations'];
 const NEXT = {3:12,12:13,13:14,14:15,15:16,16:17,17:19,19:20,20:21,21:22,22:23,23:24,24:25,25:26,26:27,27:28,28:29,29:30,30:31,31:3};
-const GAME_FONT='Nunito, Arial, Helvetica, sans-serif';
-const TITLE_FONT='Cinzel, Georgia, serif';
+const GAME_FONT=TYPOGRAPHY.fontBody;
+const TITLE_FONT=TYPOGRAPHY.fontDisplay;
 const REQUIRE_TYPED_DELETE = false;
 
 function addHomeHover(buttonContainer){
@@ -33,22 +34,6 @@ function logLeaderboardResult(rpc,result){
   if(result?.error)console.error(`[leaderboard] ${rpc} failed`,{rowCount,error:result.error});
   else console.log(`[leaderboard] ${rpc}`,{rowCount,error:null});
 }
-function leaderboardErrorInfo(error){
-  const status=Number(error?.status??error?.statusCode??error?.cause?.status)||null;
-  const code=String(error?.code||error?.cause?.code||'');
-  const message=String(error?.message||error||'Unknown error').replace(/\s+/g,' ').trim();
-  const lower=`${code} ${message}`.toLowerCase();
-  const network=error?.name==='AbortError'||error?.name==='TypeError'||/failed to fetch|network|timed out|connection|load failed|service is unavailable/i.test(lower);
-  let friendly='';
-  if(status===404||code==='PGRST202')friendly='The leaderboard is not set up yet.';
-  else if(status===401||status===403)friendly='You need to log in again.';
-  else if(network)friendly='Please check your connection.';
-  return {status,code,message,friendly,network};
-}
-function logLeaderboardError(rpc,error,rowCount=0){
-  if(window.CODEMASTER_DEBUG)console.error(`[leaderboard] ${rpc} failed`,{rowCount,error});
-}
-
 // Progress bersama untuk nyawa, mata, item, checkpoint, dan tiket kapal.
 function defaults(){return {username:'Adventurer',email:'',coins:0,xp:0,hearts:3,inventory:['Serunai'],completed:[],lifetimeCompleted:[],badges:[],metRajaAbdullah:false,rajaGift:false,hintsBought:{},hintsUsed:0,miniBest:0,miniRounds:0,kijang:false,kijangGifted:false,kijangGiven:false,melurGiven:false,bungaGiven:false,muted:false,q17:0,q21:0,qf:0,ticketPurchased:false,quizAttempt:null,codingRun:null,startedAt:null,completedAt:null,codingStep:0,runSubmitted:false,runSubmissionPending:false,runSubmissionError:null,officialRunSeconds:null,runRank:null,runTotal:null,runIsNewBest:false};}
 
@@ -127,6 +112,7 @@ export class Start extends Phaser.Scene {
     if([3,16].includes(screen))this.grantLegacyRajaGift();
     if(!this.isTextEntryFocused())this.restoreGameKeyboard();
     enterAudioScreen(this,screen);
+    this.redrawTexts();
     if(window.CODEMASTER_DEBUG)console.info('screen memory',screen,{usedJSHeapSize:performance.memory?.usedJSHeapSize??null,textures:this.textures.getTextureKeys().length,activeTweens:this.tweens.getTweens().length});
   }
   preload(){
@@ -147,7 +133,8 @@ export class Start extends Phaser.Scene {
     const boot=window.CodeMasterBoot||{};
     const user=boot.ready&&boot.user?.id?await currentUser().catch(()=>null):null;
     if(!user||user.id!==boot.user.id){this.scene.stop();window.codeMasterRequireLogin?.();return;}
-    this.currentAccountUser=user;
+    this.currentAccountUser=user;this.textObjects=new Set();
+    this.scale.on('resize',this.redrawTexts,this);
     this.progress=migrateProgress(migrateMissionKeys({...defaults(),...(boot.progress||{})}));
     this.lowPower=!!this.sys.game.device.input.touch||Number(navigator.deviceMemory||8)<=4;
     if(!this.progress.startedAt)this.progress.startedAt=new Date().toISOString();
@@ -193,10 +180,11 @@ export class Start extends Phaser.Scene {
     document.addEventListener('visibilitychange',this.visibilityHandler);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>document.removeEventListener('visibilitychange',this.visibilityHandler));
     this.pageHideHandler=()=>{this.currentScreenToken=(Number(this.currentScreenToken)||0)+1;setAudioScreenToken(this,this.currentScreenToken);this.stopRunHeartbeatLoop();this.stopSerunai({fade:0,reason:'page hidden'});releaseAllAudio(this);};window.addEventListener('pagehide',this.pageHideHandler);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>{this.stopRunHeartbeatLoop();window.removeEventListener('pagehide',this.pageHideHandler);});
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>{this.stopRunHeartbeatLoop();window.removeEventListener('pagehide',this.pageHideHandler);this.scale.off('resize',this.redrawTexts,this);this.textObjects?.clear();});
     if(!resetOnBoot)this.save();
     if(resetOnBoot)await this.beginTimedRun();
     this.show(3,false);
+    this.redrawTexts();
     loadAudio(this,3);
     this.startRunHeartbeatLoop();
   }
@@ -303,8 +291,7 @@ export class Start extends Phaser.Scene {
   async continueGame(){
     if(this.ensureAlive()){await this.beginTimedRun();this.show(12,false);return false;}
     if(this.progress.gameComplete){
-      if(this.progress.runSubmissionPending&&!this.progress.runSubmitted)this.submitRunResult();
-      return resumeSavedGame(this);
+        return resumeSavedGame(this);
     }
     const beat=await heartbeat();
     if(beat.error){this.runActive=true;if(window.CODEMASTER_DEBUG)console.warn('Run heartbeat failed:',beat.error);}
@@ -429,7 +416,7 @@ export class Start extends Phaser.Scene {
     this.screen=target;
     if(rememberScreen(this.progress,this.screen))this.save();
     this.domForm?.destroy();this.domForm=null;this.syncKeyboardAfterDomClose?.();if(!this.isTextEntryFocused())this.restoreGameKeyboard();this.confirmAction=null;this.timer?.remove();this.timer=null;this.challengeTimer?.remove();this.challengeTimer=null;this.mapArrivalTimer?.remove();this.mapArrivalTimer=null;
-    this.homeLeaderboardTween?.remove();this.homeLeaderboardTween=null;this.ui.removeAll(true);this.ui=this.add.container(0,0);this.muteIcon=null;this.muteButton=null;this.muteBackground=null;this.move=null;this.actor=null;this.dialogOpen=false;this.domForm=null;
+    this.ui.removeAll(true);this.ui=this.add.container(0,0);this.muteIcon=null;this.muteButton=null;this.muteBackground=null;this.move=null;this.actor=null;this.dialogOpen=false;this.domForm=null;
     const s=this.screen,keys=SCREEN_ASSETS[s]||[];
     this.releaseUnusedTextures(keys);
     const missing=keys.some(key=>ASSET_FILES[key]&&!this.textures.exists(key));
@@ -445,7 +432,8 @@ export class Start extends Phaser.Scene {
     const source=this.textures.get(key).getSourceImage();const scale=Math.max(1280/source.width,720/source.height);
     this.sceneBackground=this.add.image(640,screen===12?230:360,key).setDisplaySize(source.width*scale,source.height*scale).setDepth(-1);this.ui.add(this.sceneBackground);this.hasSceneBackground=true;
   }
-  text(x,y,str,size=20,color='#38271d',opts={}){const requestedFont=opts.fontFamily||GAME_FONT,scale=this.scale.displaySize.width/1280,minSize=scale<.8?Math.min(24,14/Math.max(scale,.35)):16,readableSize=requestedFont.toLowerCase().includes('mono')?size:Math.max(size,minSize);let t=this.add.text(x,y,str,{fontFamily:requestedFont,fontSize:readableSize+'px',resolution:Math.min(window.devicePixelRatio||1,1.5),color,lineSpacing:6,letterSpacing:.15,...opts});this.ui.add(t);return t;}
+  text(x,y,str,size=TYPOGRAPHY.body,color='#38271d',opts={}){const requestedFont=opts.fontFamily||GAME_FONT,scale=this.scale.displaySize.width/1280,minSize=scale<.8?Math.min(24,14/Math.max(scale,.35)):TYPOGRAPHY.caption,readableSize=requestedFont.toLowerCase().includes('mono')?Math.max(size,TYPOGRAPHY.caption):Math.max(size,minSize);const t=this.add.text(x,y,str,{fontFamily:requestedFont,fontSize:readableSize+'px',resolution:stageTextResolution(this),color,lineSpacing:6,letterSpacing:TYPOGRAPHY.buttonLetterSpacing,...opts});t.setResolution?.(stageTextResolution(this));this.ui.add(t);this.textObjects?.add(t);t.once?.('destroy',()=>this.textObjects?.delete(t));return t;}
+  redrawTexts(){const resolution=stageTextResolution(this),seen=new Set();const visit=node=>{if(!node||seen.has(node))return;seen.add(node);if(node instanceof Phaser.GameObjects.Text){node.setResolution?.(resolution);node.setText?.(node.text);}for(const child of node.list||[])visit(child);};for(const node of this.ui?.list||[])visit(node);for(const node of this.textObjects||[])visit(node);}
   addText(x,y,str,size=20,color='#38271d',opts={}){return this.text(x,y,str,size,color,opts);}
   panel(x,y,w,h,color=0xfff1d2,stroke=0x8d6034){let p=this.add.rectangle(x,y,w,h,color).setStrokeStyle(4,stroke);this.ui.add(p);return p;}
   rounded(x,y,w,h,color=0xfff1d2,stroke=0x8d6034){let g=this.add.graphics();g.fillStyle(color,1).fillRoundedRect(x-w/2,y-h/2,w,h,22);g.lineStyle(4,stroke,1).strokeRoundedRect(x-w/2,y-h/2,w,h,22);this.ui.add(g);return g;}
@@ -455,7 +443,7 @@ export class Start extends Phaser.Scene {
     const red=(color>>16)&255,green=(color>>8)&255,blue=color&255;
     const labelColor=(.299*red+.587*green+.114*blue)>155?'#38271d':'#fff5dc';
     const labelSize=scale<.8?Math.min(24,14/Math.max(scale,.35)):(h<48?17:19);
-    let t=this.add.text(0,0,label,{fontFamily:GAME_FONT,fontSize:labelSize+'px',fontStyle:'bold',letterSpacing:.2,color:labelColor,align:'center',wordWrap:{width:w-20},lineSpacing:2}).setOrigin(.5);
+    let t=this.add.text(0,0,label,{fontFamily:GAME_FONT,fontSize:labelSize+'px',fontStyle:'bold',letterSpacing:TYPOGRAPHY.buttonLetterSpacing,color:labelColor,align:'center',wordWrap:{width:w-20},lineSpacing:2}).setOrigin(.5);
     r.on('pointerover',()=>r.setFillStyle(fill??0xffe8b5));r.on('pointerout',()=>r.setFillStyle(color));r.on('pointerdown',()=>{this.confirmAction=null;playSfx(this,'sfx_click');fn();});c.add([r,t]);this.ui.add(c);return c;
   }
   backButton(label,onClick,host=null){
@@ -550,7 +538,8 @@ export class Start extends Phaser.Scene {
   avatar(x,y,scale=1){let c=this.add.container(x,y);c.add(this.add.ellipse(0,48*scale,42*scale,14*scale,0x201710,.42));if(this.textures.exists('mc_idle'))c.add(this.add.image(0,0,'mc_idle').setDisplaySize(68*scale,128*scale));else c.add([this.add.circle(0,-8*scale,16*scale,0xf0c79a),this.add.rectangle(0,24*scale,32*scale,44*scale,0x8e3434)]);this.ui.add(c);return c;}
   npc(x,y,name,color=0x355276){const key=name==='Hulubalang'?'hulubalang':name==='King Narai'?'King_Narai1':null;let a;if(key&&this.textures.exists(key)){a=this.add.container(x,y);a.add(this.add.image(0,0,key).setDisplaySize(128,210));this.ui.add(a);}else a=this.avatar(x,y,1.2);this.text(x,y+78,name,16,'#fff1d2',{backgroundColor:'#30251f',padding:{x:7,y:4}}).setOrigin(.5);return a;}
   home(){
-    if(this.progress.runSubmissionPending&&!this.progress.runSubmitted)this.submitRunResult();
+    const oldLeaderboardCards=(this.ui?.list||[]).filter(item=>item.name==='home-leaderboard-card');
+    for(const oldCard of oldLeaderboardCards)this.ui.remove(oldCard,true);
     this.scenery();
     const shade=this.add.graphics();
     for(let i=0;i<10;i++)shade.fillStyle(0x2a1d14,.55*(1-i/10)).fillRect(i*58,0,58,720);
@@ -560,13 +549,13 @@ export class Start extends Phaser.Scene {
     const actualScale=this.scale.displaySize.width/1280;
     const designScale=Phaser.Math.Clamp(actualScale,.55,1);
     const minReadableFont=Math.min(40,14/designScale);
-    const title=this.text(42,42,'CodeMaster++',64,'#f1e6c9',{
+    const title=this.text(42,42,'CodeMaster++',TYPOGRAPHY.display,'#f1e6c9',{
       fontFamily:TITLE_FONT,fontStyle:'bold',stroke:'#2a1d14',strokeThickness:5,
       wordWrap:{width:540},lineSpacing:0
     }).setOrigin(0,0);
     this.fitText(title,540,82,Math.max(30,minReadableFont));
-    const tagline=this.text(46,title.y+title.height+8,'Development of a Web-Based Game for Learning C++ Programming',22,'#f1e6c9',{
-      fontStyle:'italic',wordWrap:{width:530},lineSpacing:2
+    const tagline=this.text(46,title.y+title.height+8,'Development of a Web-Based Game for Learning C++ Programming',TYPOGRAPHY.body,'#f1e6c9',{
+      wordWrap:{width:530},lineSpacing:2
     }).setOrigin(0,0);
     this.fitText(tagline,530,96,Math.max(17,minReadableFont));
 
@@ -574,166 +563,114 @@ export class Start extends Phaser.Scene {
     const cardWidth=262,padding=16,innerWidth=cardWidth-padding*2;
     const buildCard=(centerX,heading,description,actionLabel,action,options={})=>{
       const card=this.add.container(0,0).setDepth(1);this.ui.add(card);
-      const titleText=this.text(centerX,cardY+padding,heading,24,'#3b2a1a',{
+      const titleText=this.text(centerX,cardY+padding,heading,TYPOGRAPHY.h2,'#3b2a1a',{
         fontStyle:'bold',align:'center',wordWrap:{width:innerWidth},lineSpacing:2
       }).setOrigin(.5,0);
       this.fitText(titleText,innerWidth,54,Math.max(17,minReadableFont));card.add(titleText);
       const desc=this.text(centerX,cardY+padding+titleText.height+8,description,17,'#3b2a1a',{
         align:'center',wordWrap:{width:innerWidth},lineSpacing:3
       }).setOrigin(.5,0);
-      this.fitText(desc,innerWidth,104,Math.max(16,minReadableFont));card.add(desc);
+      this.fitText(desc,innerWidth,52,Math.max(16,minReadableFont));
+      if(desc.height>52&&options.shortDescription){desc.setText(options.shortDescription);this.fitText(desc,innerWidth,52,16);}
+      card.add(desc);
     const buttonHeight=actualScale<.8?Math.max(50,Math.min(80,48/Math.max(actualScale,.35))):50;
       const buttonY=desc.y+desc.height+14+buttonHeight/2;
       const actionButton=this.button(centerX,buttonY,innerWidth,buttonHeight,actionLabel,action,false,options.primary?0x8d2f27:0xecd19c);
       card.add(actionButton);addHomeHover(actionButton);
-      let contentBottom=buttonY+buttonHeight/2;
+      let contentBottom=buttonY+buttonHeight/2,newGame=null;
       if(options.savedRun){
-        const newGame=this.text(centerX,contentBottom+8,'New game',15,'#70482d',{fontStyle:'bold',align:'center',underline:true}).setOrigin(.5,0).setInteractive({useHandCursor:true});
+        newGame=this.text(centerX,contentBottom+8,'New game',15,'#70482d',{fontStyle:'bold',align:'center',underline:true}).setOrigin(.5,0).setInteractive({useHandCursor:true});
         newGame.on('pointerover',()=>newGame.setColor('#8d2f27'));newGame.on('pointerout',()=>newGame.setColor('#70482d'));
         newGame.on('pointerdown',()=>{playSfx(this,'sfx_click');this.startAdventure();});card.add(newGame);contentBottom=newGame.y+newGame.height;
       }
       const cardHeight=contentBottom-cardY+padding;
-      card.addAt(this.rounded(centerX,cardY+cardHeight/2,cardWidth,cardHeight,0xf1e6c9,0xe0a82e),0);
+      const background=this.rounded(centerX,cardY+cardHeight/2,cardWidth,cardHeight,0xf1e6c9,0xe0a82e);card.addAt(background,0);
       if(reduceMotion||this.lowPower)card.setAlpha(1);else{card.setAlpha(0);card.y=12;this.tweens.add({targets:card,alpha:1,y:0,duration:250,ease:'Sine.easeOut'});}
-      return {card,cardHeight};
+      return {card,cardHeight,centerX,buttonHeight,actionButton,newGame:newGame||null,background};
     };
     const savedRun=hasSavedGame(this.progress);
-    const first=buildCard(176,'Start Adventure',actualScale<.8?'Rescue Princess Saadong.':'Explore Kota Jelasin and help rescue Princess Saadong.',savedRun?'Continue Adventure':'Start Adventure',savedRun?()=>this.continueGame():()=>this.startAdventure(),{primary:true,savedRun});
-    const second=buildCard(458,'Function Notes',actualScale<.8?'Study C++ functions.':'Review C++ functions with clear examples.','Open Notes',()=>{this.notePageIndex=0;this.show(7);});
+    const first=buildCard(176,'Start Adventure','Explore Kota Jelasin and help rescue Princess Saadong.',savedRun?'Continue Adventure':'Start Adventure',savedRun?()=>this.continueGame():()=>this.startAdventure(),{primary:true,savedRun,shortDescription:'Rescue Princess Saadong.'});
+    const second=buildCard(458,'Function Notes','Review C++ functions with clear examples.','Open Notes',()=>{this.notePageIndex=0;this.show(7);},{shortDescription:'Study C++ functions.'});
+    const sharedCardHeight=Math.max(first.cardHeight,second.cardHeight);
+    [first,second].forEach(spec=>{
+      const bottom=cardY+sharedCardHeight-padding;
+      if(spec.newGame){spec.newGame.y=bottom-spec.newGame.height;spec.actionButton.y=spec.newGame.y-8-spec.buttonHeight/2;}
+      else spec.actionButton.y=bottom-spec.buttonHeight/2;
+      spec.card.remove(spec.background,true);spec.card.addAt(this.rounded(spec.centerX,cardY+sharedCardHeight/2,cardWidth,sharedCardHeight,0xf1e6c9,0xe0a82e),0);
+      spec.cardHeight=sharedCardHeight;
+    });
 
     // Keep the established home controls in their original position and order.
     const utility=this.add.container(0,0).setDepth(2),bar=this.add.graphics();
-    bar.fillStyle(0x2a1d14,.82).fillRoundedRect(24,632,826,64,18);
-    bar.lineStyle(2,0xe0a82e,.8).strokeRoundedRect(24,632,826,64,18);
-    utility.add(bar);this.ui.add(utility);
     const controls=[['Progress',()=>this.openProgress()],['Sound: '+(this.muted?'Off':'On'),()=>this.toggleAudio()],['Guide',()=>this.show(5)],['Profile',()=>this.show(6)],['Credits',()=>this.showAudioCredits()],['Sign out',()=>this.requestSignOut()]];
+    const measure=this.add.text(0,0,'',{fontFamily:GAME_FONT,fontSize:'17px',fontStyle:'bold',letterSpacing:TYPOGRAPHY.buttonLetterSpacing});
+    const widestLabel=controls.reduce((width,[label])=>{measure.setText(label);return Math.max(width,measure.width);},0);measure.destroy();
+    const bottomButtonWidth=Math.ceil(widestLabel)+28;
+    const bottomGap=8,bottomBarWidth=32+bottomButtonWidth*6+bottomGap*5,bottomBarX=24;
+    const bottomBarHeight=actualScale<.8?Math.max(64,Math.min(88,48/Math.max(actualScale,.35))):64,bottomBarTop=720-24-bottomBarHeight;
+    bar.fillStyle(0x2a1d14,.82).fillRoundedRect(bottomBarX,bottomBarTop,bottomBarWidth,bottomBarHeight,18);
+    bar.lineStyle(2,0xe0a82e,.8).strokeRoundedRect(bottomBarX,bottomBarTop,bottomBarWidth,bottomBarHeight,18);
+    utility.add(bar);this.ui.add(utility);
     controls.forEach(([label,action],index)=>{
-      const control=this.button(90+index*138,664,130,44,label,action,false,0xecd19c);
-      this.fitText(control.getAt(1),110,29,Math.max(13,12/actualScale));utility.add(control);addHomeHover(control);
+      const x=bottomBarX+16+bottomButtonWidth/2+index*(bottomButtonWidth+bottomGap);
+      const control=this.button(x,bottomBarTop+bottomBarHeight/2,bottomButtonWidth,44,label,action,false,0xecd19c);
+      this.fitText(control.getAt(1),bottomButtonWidth-16,29,TYPOGRAPHY.caption);control.getAt(1).setLetterSpacing?.(TYPOGRAPHY.buttonLetterSpacing);utility.add(control);addHomeHover(control);
     });
     if(!reduceMotion&&!this.lowPower){utility.setAlpha(0);utility.y=8;this.tweens.add({targets:utility,alpha:1,y:0,duration:250,delay:60,ease:'Sine.easeOut'});}
 
-    const cardTop=cardY,cardBottom=cardY+Math.max(first.cardHeight,second.cardHeight);
+    const cardTop=cardY,cardBottom=cardY+sharedCardHeight;
     const zoneA={left:24,right:590,top:42,bottom:tagline.y+tagline.height};
     const zoneB={left:45,right:45+262*2+20,top:cardTop,bottom:cardBottom};
-    const boardTop=zoneB.bottom+16,boardHeight=Math.min(220,616-boardTop);
+    const boardTop=zoneB.bottom+16,boardHeight=Math.max(0,Math.min(120,bottomBarTop-16-boardTop));
     const boardRect={x:45,y:boardTop,width:544,height:Math.max(0,boardHeight)};
     const zoneC={left:boardRect.x,right:boardRect.x+boardRect.width,top:boardRect.y,bottom:boardRect.y+boardRect.height};
-    const zoneD={left:24,right:850,top:632,bottom:696};
+    const zoneD={left:bottomBarX,right:bottomBarX+bottomBarWidth,top:bottomBarTop,bottom:bottomBarTop+bottomBarHeight};
     this.homeZoneBounds={A:zoneA,B:zoneB,C:zoneC,D:zoneD};
     if(window.CODEMASTER_DEBUG){
       const zones=Object.entries(this.homeZoneBounds);
       for(let i=0;i<zones.length;i++)for(let j=i+1;j<zones.length;j++){
         const [aName,a]=zones[i],[bName,b]=zones[j];
-        if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)console.assert(false,'Home layout zones overlap:',aName,bName,a,b);
+        const overlaps=a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;console.assert(!overlaps,'Home layout zones overlap:',aName,bName,a,b);if(overlaps)console.warn('Home layout zones overlap:',aName,bName,a,b);
       }
     }
-    // The optional card is isolated and always built after the home is usable.
-    if(boardRect.height>=96)this.buildHomeLeaderboardCard(boardRect);
-  }
-  buildHomeLeaderboardCard(rect){
-    const uiCount=this.ui.list.length;
-    try{return this.drawCompactHomeLeaderboard(rect.x+rect.width/2,rect.y,rect.height,rect.width);}
-    catch(error){
-      console.error('[leaderboard] Home card failed to render:',error);
-      this.ui.list.slice(uiCount).forEach(item=>item.destroy?.());
-      const fallback=this.add.container(0,0).setDepth(1);this.ui.add(fallback);
-      const panel=this.rounded(rect.x+rect.width/2,rect.y+rect.height/2,rect.width,rect.height,0xf1e6c9,0xe0a82e);fallback.add(panel);
-      const centerX=rect.x+rect.width/2,centerY=rect.y+rect.height/2;
-      const heading=this.text(rect.x+18,rect.y+13,'Fastest Finishers',18,'#3b2a1a',{fontFamily:TITLE_FONT,fontStyle:'bold'}).setOrigin(0,0);fallback.add(heading);
-      const allTimeBg=this.add.rectangle(rect.x+rect.width-40,rect.y+21,62,24,0xead6ac).setStrokeStyle(1,0xb89558);fallback.add(allTimeBg);
-      const allTime=this.text(rect.x+rect.width-40,rect.y+14,'All time',12,'#765134',{fontStyle:'bold',align:'center'}).setOrigin(.5,0);fallback.add(allTime);
-      const colWidth=(rect.width-28)/3;
-      for(let index=0;index<3;index++){
-        const x=rect.x+14+index*colWidth,cx=x+colWidth/2;
-        const tile=this.add.rectangle(cx,centerY-5,colWidth-6,38,0xe8dfca).setStrokeStyle(1,0xc8b58f);fallback.add(tile);
-        const rank=this.text(cx,centerY-14,String(index+1),12,['#3b2a1a','#1f2733','#3b2312'][index],{fontFamily:TITLE_FONT,fontStyle:'bold',backgroundColor:[0xe0a82e,0xb7c2cf,0xb87333][index],padding:{x:5,y:2}}).setOrigin(.5);fallback.add(rank);
-      }
-      const offline=this.add.graphics().fillStyle(0x765134,1).fillCircle(rect.x+rect.width/2-65,centerY+18,6).lineStyle(2,0xf1e6c9,1).strokeCircle(rect.x+rect.width/2-65,centerY+18,6).lineBetween(rect.x+rect.width/2-68,centerY+18,rect.x+rect.width/2-62,centerY+18);fallback.add(offline);
-      const more=this.button(centerX,rect.y+rect.height-23,108,36,'See more',()=>this.openLeaderboard(),false,0xecd19c,true);fallback.add(more);addHomeHover(more);
-      return fallback;
+    if(boardRect.height>=52)this.drawHomeLeaderboardCard(boardRect,boardRect.height<112);
+    if(window.CODEMASTER_DEBUG){
+      const count=(this.ui?.list||[]).filter(item=>item.name==='home-leaderboard-card').length;
+      console.info('[home] named leaderboard cards',count);
+      if(count!==1)console.warn('[home] expected exactly one leaderboard card, found',count);
     }
   }
-  drawHomeLeaderboard(centerX,top,height,width=544){
-    return this.drawCompactHomeLeaderboard(centerX,top,height,width);
-  }
-  drawCompactHomeLeaderboard(centerX,top,height,width){
-    const left=centerX-width/2,right=left+width,scale=this.scale.displaySize.width/1280;
-    this.homeLeaderboardTween?.remove();this.homeLeaderboardTween=null;
-    const card=this.add.container(0,0).setDepth(1);this.ui.add(card);
-    card.addAt(this.rounded(centerX,top+height/2,width,height,0xf1e6c9,0xe0a82e),0);
-    const heading=this.text(left+18,top+10,'Fastest Finishers',18,'#3b2a1a',{fontFamily:TITLE_FONT,fontStyle:'bold'}).setOrigin(0,0);this.fitText(heading,width-150,25,14);card.add(heading);
-    const allTimeBg=this.add.rectangle(right-45,top+20,70,26,0xead6ac).setStrokeStyle(1,0xb89558);card.add(allTimeBg);
-    const allTime=this.text(right-45,top+13,'All time',12,'#765134',{fontStyle:'bold',align:'center'}).setOrigin(.5,0);this.fitText(allTime,60,19,10);card.add(allTime);
-    const footerY=top+height-27;
-    const view=this.button(right-63,footerY,110,34,'See more',()=>this.openLeaderboard(),false,0xecd19c,true);this.fitText(view.getAt(1),94,24,Math.max(12,13/scale));card.add(view);addHomeHover(view);
-    let state='loading',requestId=0,shimmer=null;
-    const bodyTop=top+40,bodyBottom=footerY-22,bodyHeight=Math.max(48,bodyBottom-bodyTop);
-    const columns=[];
-    for(let i=0;i<3;i++){
-      const colWidth=(width-34)/3,x=left+12+i*(colWidth+5),cx=x+colWidth/2;
-      const shell=this.add.rectangle(cx,bodyTop+bodyHeight/2,colWidth,Math.min(56,bodyHeight),0xd9c8a8,.58).setStrokeStyle(1,0xc8b58f,.8);card.add(shell);
-      const name=this.text(cx,bodyTop+8,'',14,'#3b2a1a',{fontStyle:'bold',align:'center'}).setOrigin(.5,0).setVisible(false);card.add(name);
-      const time=this.text(cx,bodyTop+31,'',13,'#2a1d14',{fontStyle:'bold',align:'center'}).setOrigin(.5,0).setVisible(false);card.add(time);
-      const pedestal=this.add.ellipse(cx,bodyTop+21,34,12,0xe5d2ad).setStrokeStyle(1,0xb89558).setVisible(false);card.add(pedestal);
-      const question=this.text(cx,bodyTop+4,'?',20,'#9b7136',{fontStyle:'bold',align:'center'}).setOrigin(.5,0).setVisible(false);card.add(question);
-      const colors=[['#3b2a1a',0xe0a82e],['#1f2733',0xb7c2cf],['#3b2312',0xb87333]][i];
-      const rank=this.text(x+8,bodyTop+6,String(i+1),12,colors[0],{fontFamily:TITLE_FONT,fontStyle:'bold',backgroundColor:colors[1],padding:{x:4,y:1}}).setVisible(false);card.add(rank);
-      const you=this.text(cx,bodyTop+bodyHeight-6,'YOU',10,'#8d2f27',{fontStyle:'bold',align:'center'}).setOrigin(.5,1).setVisible(false);card.add(you);
-      columns.push({x,colWidth,cx,shell,name,time,pedestal,question,rank,you});
+  drawHomeLeaderboardCard(rect, compact=false){
+    const height=Math.max(52,Math.min(120,rect.height));
+    const centerX=rect.x+rect.width/2,top=rect.y;
+    const card=this.add.container(0,0).setDepth(1).setSize(rect.width,height).setInteractive({useHandCursor:true});
+    card.name='home-leaderboard-card';
+    const panel=this.rounded(centerX,top+height/2,rect.width,height,0xf1e6c9,0xe0a82e);
+    card.add(panel);
+    const open=()=>this.openLeaderboard();
+    card.on('pointerdown',open);
+    const oneRow=compact||height<112;
+    const titleY=oneRow?top+height/2:top+13;
+    const heading=this.text(rect.x+18,titleY,'Leaderboard',oneRow?25:26,'#3b2a1a',{fontFamily:TITLE_FONT,fontStyle:'bold',align:'left'});
+    heading.setOrigin(0,oneRow?0.5:0);
+    this.fitText(heading,oneRow?rect.width-210:rect.width-210,32,16);
+    card.add(heading);
+    if(!oneRow){
+      const caption=this.text(rect.x+18,top+53,'See who finished fastest.',16,'#594a3b',{align:'left'}).setOrigin(0,0);
+      this.fitText(caption,rect.width-210,24,16);card.add(caption);
     }
-    const message=this.text(centerX,bodyTop+bodyHeight/2,'',15,'#594a3b',{fontStyle:'bold',align:'center',wordWrap:{width:width-40}}).setOrigin(.5).setVisible(false);card.add(message);
-    const warning=this.add.graphics().setVisible(false);card.add(warning);
-    const detail=this.text(centerX,bodyTop+bodyHeight/2+22,'',10,'#765134',{align:'center',wordWrap:{width:width-36}}).setOrigin(.5).setVisible(false);card.add(detail);
-    const tight=height<205;
-    const actionHeight=Math.min(scale<.8?40/Math.max(scale,.35):40,Math.max(40,height-148));
-    const offlineIcon=this.add.graphics().setVisible(false);card.add(offlineIcon);
-    const formatTime=value=>{const seconds=Math.max(0,Math.floor(Number(value)||0));return `${Math.floor(seconds/60)} min ${seconds%60} s`;};
-    const setState=(next,error=null,rpc='get_leaderboard')=>{
-      state=next;message.setVisible(false);detail.setVisible(false);warning.setVisible(false);offlineIcon.setVisible(false);
-      columns.forEach(col=>{col.shell.setVisible(next==='loading'||next==='offline');col.name.setVisible(false);col.time.setVisible(false);col.pedestal.setVisible(false);col.question.setVisible(false);col.rank.setVisible(false);col.you.setVisible(false);});
-      shimmer?.remove();shimmer=null;this.homeLeaderboardTween=null;
-      if(next==='loading'){
-        if(!reduceMotion&&!this.lowPower){shimmer=this.tweens.add({targets:columns.map(col=>col.shell),alpha:.3,duration:720,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});this.homeLeaderboardTween=shimmer;}
-      }else if(next==='rows'){
-        columns.forEach((col,index)=>{const entry=entries[index];col.shell.setVisible(true).setFillStyle(entry?0xf7edda:0xd9c8a8).setStrokeStyle(1,entry?0xd5bd87:0xc8b58f);if(!entry){col.pedestal.setVisible(true);col.question.setVisible(true);return;}col.rank.setText(String(index+1)).setVisible(true);let name=String(entry.out_name||'Player');col.name.setText(name).setVisible(true);while(col.name.width>col.colWidth-18&&name.length>5){name=`${name.slice(0,-2)}…`;col.name.setText(name);}this.fitText(col.name,col.colWidth-18,19,9);col.time.setText(formatTime(entry.out_seconds)).setVisible(true);this.fitText(col.time,col.colWidth-18,18,9);if(entry.out_is_me){col.shell.setStrokeStyle(2,0x8d2f27);col.you.setVisible(true);}});
-      }else if(next==='empty'){
-        columns.forEach(col=>{col.shell.setVisible(false);col.pedestal.setVisible(true);col.question.setVisible(true);});
-        message.setText('No finishers yet. Be the first champion!').setPosition(centerX,bodyTop+bodyHeight-18).setVisible(true);this.fitText(message,width-34,21,10);
-      }else if(next==='offline'){
-        columns.forEach(col=>{col.shell.setVisible(true).setFillStyle(0xe8dfca).setStrokeStyle(1,0xc8b58f);col.name.setText('—').setVisible(true);col.time.setText('-- : --').setVisible(true);this.fitText(col.time,col.colWidth-12,18,10);col.shell.setInteractive({useHandCursor:true}).setDataEnabled().setData('tooltip','Leaderboard offline');});
-        offlineIcon.clear().setVisible(true).fillStyle(0x765134,1).fillCircle(centerX-50,bodyTop+bodyHeight/2,8).lineStyle(2,0xf1e6c9,1).strokeCircle(centerX-50,bodyTop+bodyHeight/2,8).lineBetween(centerX-54,bodyTop+bodyHeight/2,centerX-46,bodyTop+bodyHeight/2);
-        message.setText('Leaderboard offline').setPosition(centerX+14,bodyTop+bodyHeight/2).setVisible(true);this.fitText(message,width-100,22,10);columns.forEach(col=>{col.shell.setInteractive({useHandCursor:true});col.shell.removeAllListeners?.('pointerover');col.shell.on('pointerover',()=>this.showToast('Leaderboard offline'));});
-        if(window.CODEMASTER_DEBUG)logLeaderboardError(rpc,error);
-      }
-    };
-    let entries=[];
-    const valid=id=>id===requestId&&this.screen===3&&card.active&&card.scene===this;
-    const withTimeout=(promise,label)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(`${label} timed out after 8 seconds.`)),8000);Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});
-    const load=async(force=false)=>{
-      const id=++requestId;if(!entries.length)setState('loading');
-      let failure=null;
-      for(let attempt=0;attempt<3;attempt++){
-        if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt===1?1000:3000));
-        if(!valid(id))return;
-        try{
-          if(window.CODEMASTER_DEBUG&&new URLSearchParams(location.search).get('boardfail')==='1')throw new Error('Forced leaderboard failure (?boardfail=1).');
-          const result=await withTimeout(fetchLeaderboardTop(3,'all',{refresh:force||attempt>0}),'get_leaderboard');if(!valid(id))return;if(result.error)throw result.error;
-          entries=Array.isArray(result.data)?result.data.slice().sort((a,b)=>Number(a.out_seconds)-Number(b.out_seconds)||String(a.out_finished_at||'').localeCompare(String(b.out_finished_at||''))):[];
-          if(entries.length)cacheLeaderboardTop(entries);setState(entries.length?'rows':'empty');return;
-        }catch(error){failure=error;}
-      }
-      if(!valid(id))return;
-      if(!entries.length)setState('offline',failure,'get_leaderboard');
-    };
-    const cached=readCachedLeaderboardTop();
-    if(cached?.rows?.length){entries=cached.rows.slice(0,3);setState('rows');}
-    if(!reduceMotion&&!this.lowPower){card.setAlpha(0);card.y=8;this.tweens.add({targets:card,alpha:1,y:0,duration:250,delay:90,ease:'Sine.easeOut'});}
-    load(false);return card;
+    const stageScale=this.scale.displaySize.width/1280;
+    const buttonHeight=Math.min(height-12,stageScale<.8?Math.min(80,44/Math.max(stageScale,.35)):44),buttonY=top+height/2;
+    const action=this.button(centerX+rect.width/2-101,buttonY,180,buttonHeight,'Open Leaderboard',open,false,0xecd19c,true);
+    this.fitText(action.getAt(1),160,Math.min(30,buttonHeight-8),16);
+    card.add(action);addHomeHover(action);
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||this.lowPower)card.setAlpha(1);
+    else{card.setAlpha(0);card.y=8;this.tweens.add({targets:card,alpha:1,y:0,duration:250,delay:120,ease:'Sine.easeOut'});}
+    return card;
   }
   fitText(textObj,maxWidth,maxHeight,minFontPx){
     const startingSize=Number.parseFloat(textObj.style?.fontSize)||20;
-    const floor=Math.max(1,minFontPx||1);
+    const floor=Math.max(TYPOGRAPHY.caption,minFontPx||TYPOGRAPHY.caption);
     for(let size=startingSize;size>floor;size-=1){
       textObj.setFontSize(size);
       if(textObj.width<=maxWidth&&textObj.height<=maxHeight)break;

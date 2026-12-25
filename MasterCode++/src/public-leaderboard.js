@@ -2,6 +2,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 const CACHE_KEY = 'codemaster-public-top3-v1';
 const CACHE_MS = 60_000;
+export const WELCOME_SHOW_TOP3 = true;
 function formatTime(value) { const seconds = Math.max(0, Math.floor(Number(value) || 0)); return `${Math.floor(seconds / 60)} min ${seconds % 60} s`; }
 function readCache() {
   try {
@@ -57,6 +58,11 @@ function render(rows) {
   region.hidden = false; empty.hidden = true;
 }
 function scheduleLoad() {
+  if (!WELCOME_SHOW_TOP3) {
+    const podium=document.querySelector('#public-podium'); if(podium)podium.hidden=true;
+    const empty=document.querySelector('#public-leaderboard-empty'); if(empty)empty.hidden=true;
+    return;
+  }
   const idle = window.requestIdleCallback || (callback => setTimeout(callback, 450));
   idle(async () => {
     try { render(await fetchTop3()); }

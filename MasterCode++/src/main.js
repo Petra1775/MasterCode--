@@ -1,6 +1,7 @@
 import { Start } from './scenes/Start.js';
 import { Game } from './scenes/Game.js';
 import { installStageRotator } from './rotate.js';
+import { installTypographyTokens, loadTypographyFonts } from './typography.js';
 
 console.info('CodeMaster++ build', window.CODEMASTER_BUILD_ID || 'unstamped');
 
@@ -27,8 +28,12 @@ const config = {
     }
 };
 
-if (window.CodeMasterBoot?.ready && window.CodeMasterBoot.user?.id) {
-  window.CodeMasterGame=new Phaser.Game(config);
-  installStageRotator(window.CodeMasterGame);
-}
-else window.codeMasterRequireLogin?.();
+installTypographyTokens();
+(async()=>{
+  try { await loadTypographyFonts(); }
+  catch (error) { console.warn('Local display fonts could not be loaded; using the page fallback.', error); }
+  if (window.CodeMasterBoot?.ready && window.CodeMasterBoot.user?.id) {
+    window.CodeMasterGame=new Phaser.Game(config);
+    installStageRotator(window.CodeMasterGame);
+  } else window.codeMasterRequireLogin?.();
+})();

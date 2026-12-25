@@ -117,7 +117,7 @@ export function drawProgress(scene) {
     badgeSection.append(badgeGrid); panel.body.append(badgeSection);
 
     const leaderboardSection = element('section', 'cm-panel-section');
-    leaderboardSection.append(element('h2', '', 'Fastest Finishers'));
+    leaderboardSection.append(element('h2', '', 'Leaderboard'));
     leaderboardSection.append(element('p', 'cm-muted', 'Compare your best rescue time with other players.'));
     leaderboardSection.append(panelButton('View leaderboard', () => {
         panel.close();
@@ -137,7 +137,7 @@ export function drawGuide(scene) {
         ['coin', 'Click the Coin', 'Click the Coin: play unlimited rounds to earn coins for hints.'],
         ['code', 'Function challenge', 'Write C++ functions to complete each task. Use the hints if you get stuck.'],
         ['progress', 'Progress', 'Press P to see your coins, XP, items and badges.'],
-        ['leaderboard', 'Leaderboard', 'Press L to compare the fastest rescue times.'],
+        ['leaderboard', 'Leaderboard', 'Press L to open the leaderboard.'],
         ['mission', 'Main Mission', 'Press C to follow the quest: Pak Yong, Tok Wak, the village shop, Ayutthaya, King Narai, then Princess Saadong. Give her the Bunga Melur to finish.']
     ];
     const grid = element('div', 'cm-grid cm-grid--three');

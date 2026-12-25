@@ -106,9 +106,10 @@ export function installStageRotator(game) {
         const usableWidth = Math.max(1, localWidth - mapped.left - mapped.right);
         const usableHeight = Math.max(1, localHeight - mapped.top - mapped.bottom);
         const scale = Math.min(usableWidth / 1280, usableHeight / 720);
-        const width = 1280 * scale, height = 720 * scale;
+        const width = Math.max(2,Math.round(1280 * scale / 2) * 2), height = Math.max(2,Math.round(720 * scale / 2) * 2);
+        const stageLeft=Math.round(mapped.left+(usableWidth-width)/2),stageTop=Math.round(mapped.top+(usableHeight-height)/2);
         container.style.width = `${width}px`; container.style.height = `${height}px`;
-        container.style.left = `${mapped.left + (usableWidth - width) / 2}px`; container.style.top = `${mapped.top + (usableHeight - height) / 2}px`;
+        container.style.left = `${stageLeft}px`; container.style.top = `${stageTop}px`;
         container.style.setProperty('--ui-w', `${width}px`); container.style.setProperty('--ui-h', `${height}px`);
         const ui = document.querySelector('#ui-root');
         if (ui) {
@@ -126,6 +127,7 @@ export function installStageRotator(game) {
           game.scale.displaySize?.setSize?.(width, height);
           game.scale.canvasBounds?.setTo?.(0, 0, width, height);
           game.scale.displayScale?.set?.(1280 / width, 720 / height);
+          for(const scene of game.scene.getScenes(true))scene.redrawTexts?.();
         }
         if (animateRelayout) {
           requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('is-relayout')));
