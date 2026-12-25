@@ -108,5 +108,19 @@ export function setStreamsMuted(scene,value){
   if(value)entries.forEach(entry=>entry.audio.pause());
   else entries.forEach(entry=>{if(entry.pending||entry.audio.paused){entry.pending=false;entry.audio.play().catch(()=>{entry.pending=true;bindUnlock(scene,state);});}});
 }
-export function pauseStreams(scene){const state=stateFor(scene);[state.bgm,state.ambience,...state.extras.values()].filter(Boolean).forEach(entry=>entry.audio.pause());}
-export function resumeStreams(scene){const state=stateFor(scene);if(!muted(scene,state))[state.bgm,state.ambience,...state.extras.values()].filter(Boolean).forEach(entry=>entry.audio.play().catch(()=>{entry.pending=true;bindUnlock(scene,state);}));}
+export function pauseStreams(scene){
+  const state=stateFor(scene);
+  for(const [key,entry] of [...state.extras]){state.extras.delete(key);clearAudio(entry.audio);}
+  [state.bgm,state.ambience].filter(Boolean).forEach(entry=>entry.audio.pause());
+}
+export function resumeStreams(scene){
+  const state=stateFor(scene);
+  if(!muted(scene,state))[state.bgm,state.ambience].filter(Boolean).forEach(entry=>entry.audio.play().catch(()=>{entry.pending=true;bindUnlock(scene,state);}));
+}
+export function releaseStreams(scene){
+  const state=stateFor(scene);
+  clearTimeout(state.duckTimer);state.duckTimer=null;
+  const entries=[state.bgm,state.ambience,...state.extras.values()].filter(Boolean);
+  state.bgm=null;state.ambience=null;state.extras.clear();state.ambienceDuck=1;state.manualDuck=1;
+  for(const entry of entries){entry.audio._fadeToken=(entry.audio._fadeToken||0)+1;clearAudio(entry.audio);}
+}

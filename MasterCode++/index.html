@@ -19,9 +19,9 @@
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="landing.css">
-  <link rel="stylesheet" href="src/ui/overlay.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap&v=20261224151220" rel="stylesheet">
+  <link rel="stylesheet" href="landing.css?v=20261224151220">
+  <link rel="stylesheet" href="src/ui/overlay.css?v=20261224151220">
 </head>
 <body>
   <div id="auth-screen" class="auth-overlay" role="dialog" aria-modal="true" aria-label="CodeMaster++ account access" hidden>
@@ -34,8 +34,8 @@
         <form class="auth-form" method="post" novalidate>
           <div class="auth-field-group" data-group="username"><label for="auth-name">Username</label><input id="auth-name" name="username" type="text" autocomplete="username" minlength="2" maxlength="24" aria-describedby="auth-name-error"><span class="auth-error" id="auth-name-error" role="alert"></span></div>
           <div class="auth-field-group" data-group="email"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="email" required aria-describedby="auth-email-error"><span class="auth-error" id="auth-email-error" role="alert"></span></div>
-          <div class="auth-field-group" data-group="password"><label for="auth-password">Password</label><div class="auth-password-wrap"><input id="auth-password" name="password" type="password" autocomplete="current-password" required aria-describedby="auth-password-error"><button class="auth-eye" type="button" aria-label="Show password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-password-error" role="alert"></span><div class="auth-strength" hidden aria-hidden="true"><span></span></div><p class="auth-strength-hint" hidden>At least 8 characters</p></div>
-          <div class="auth-field-group" data-group="confirm"><label for="auth-confirm">Confirm password</label><div class="auth-password-wrap"><input id="auth-confirm" name="confirmPassword" type="password" autocomplete="new-password" aria-describedby="auth-confirm-error"><button class="auth-eye" type="button" aria-label="Show confirm password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-confirm-error" role="alert"></span></div>
+          <div class="auth-field-group" data-group="password"><label for="auth-password">Password</label><div class="auth-password-wrap"><input id="auth-password" name="password" type="password" autocomplete="current-password" required aria-describedby="auth-password-error auth-password-caps"><button class="auth-eye" type="button" aria-label="Show password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-password-error" role="alert"></span><p class="auth-caps-warning" id="auth-password-caps" aria-live="polite" hidden>Caps Lock is on</p><div class="auth-strength" hidden aria-hidden="true"><span></span></div><p class="auth-strength-hint" hidden>At least 8 characters</p></div>
+          <div class="auth-field-group" data-group="confirm"><label for="auth-confirm">Confirm password</label><div class="auth-password-wrap"><input id="auth-confirm" name="confirmPassword" type="password" autocomplete="new-password" aria-describedby="auth-confirm-error auth-confirm-caps"><button class="auth-eye" type="button" aria-label="Show confirm password" aria-pressed="false">Show</button></div><span class="auth-error" id="auth-confirm-error" role="alert"></span><p class="auth-caps-warning" id="auth-confirm-caps" aria-live="polite" hidden>Caps Lock is on</p></div>
           <button class="auth-forgot" type="button" hidden disabled>Forgot password?</button>
           <button class="auth-submit" type="submit"><span class="auth-spinner" aria-hidden="true"></span><span class="auth-submit-label">Create account</span></button>
           <div class="auth-validation-summary" role="status" aria-live="polite"></div><div class="auth-status" role="status" aria-live="polite"></div>
@@ -77,17 +77,71 @@
   </main>
   <div id="game-shell" hidden>
     <div id="game-backdrop" aria-hidden="true"></div>
-    <div id="game-container">
-      <div id="ui-root"></div>
-      <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" title="Fullscreen" tabindex="-1">⛶</button>
-    <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span data-loading-label>Loading your adventure…</span><span class="loading-track" aria-hidden="true"><span id="loading-progress"></span></span></div>
+    <div id="stage-rotator">
+      <div id="game-container">
+        <div id="ui-root"></div>
+        <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" title="Fullscreen" tabindex="-1">⛶</button>
+      </div>
     </div>
+    <div id="loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span data-loading-label>Loading your adventure…</span><span class="loading-track" aria-hidden="true"><span id="loading-progress"></span></span></div>
     <aside id="game-view-hint" hidden aria-label="Viewing tip">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5 4 8l3.5 3.5M4.5 8H13a6.5 6.5 0 0 1 0 13h-2M16.5 19.5 20 16l-3.5-3.5M19.5 16H11a6.5 6.5 0 0 1 0-13h2"/></svg>
       <span>Rotate your device or widen the window for the best view</span>
       <button type="button" aria-label="Dismiss viewing tip">×</button>
     </aside>
   </div>
+  <script>
+    window.CODEMASTER_BUILD_ID = '20261224151220';
+    const gameContainer = document.querySelector('#game-container');
+    const stageRotator = document.querySelector('#stage-rotator');
+    const uiRoot = document.querySelector('#ui-root');
+    const gameHint = document.querySelector('#game-view-hint');
+    const debugUi = new URLSearchParams(location.search).get('debug') === '1' && new URLSearchParams(location.search).get('ui') === '1';
+    let uiDebugBadge = null;
+    const updateResponsiveUi = () => {
+      const viewportWidth = Math.max(1, window.visualViewport?.width || document.documentElement.clientWidth);
+      const viewportHeight = Math.max(1, window.visualViewport?.height || document.documentElement.clientHeight);
+      if(window.CodeMasterStage){window.CodeMasterStage.refresh();return;}
+      const canvasWidth = Math.min(viewportWidth, viewportHeight * 16 / 9);
+      const canvasHeight = Math.min(viewportHeight, viewportWidth * 9 / 16);
+      gameContainer.style.width = `${canvasWidth}px`;
+      gameContainer.style.height = `${canvasHeight}px`;
+      const width = Math.max(1, canvasWidth), height = Math.max(1, canvasHeight);
+      stageRotator.style.setProperty('--vw', `${viewportWidth}px`);stageRotator.style.setProperty('--vh', `${viewportHeight}px`);
+      document.querySelector('#game-shell').style.setProperty('--cm-visible-height', `${viewportHeight}px`);
+      uiRoot.style.setProperty('--ui-w', `${width}px`);
+      uiRoot.style.setProperty('--ui-h', `${height}px`);
+      uiRoot.style.setProperty('--ui-u', `${width / 100}px`);
+      const density = height < 380 || width < 600 ? 'tiny' : height < 560 || width < 900 ? 'compact' : 'regular';
+      uiRoot.dataset.density = density;
+      const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+      const short = !document.querySelector('#game-shell').hidden && height < 430 && touch;
+      if (gameHint) {
+        let dismissed = false;
+        try { dismissed = localStorage.getItem('codemaster-view-hint-dismissed') === '1'; } catch {}
+        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        gameHint.querySelector('span').textContent = ios && !document.fullscreenEnabled ? 'Tap Share, then Add to Home Screen, for a full-screen game.' : 'Tap the fullscreen button for more space.';
+        gameHint.hidden = !short || dismissed;
+      }
+      if (debugUi) {
+        if (!uiDebugBadge) { uiDebugBadge = document.createElement('output'); uiDebugBadge.className = 'cm-view-debug'; uiDebugBadge.setAttribute('aria-hidden', 'true'); uiRoot.append(uiDebugBadge); }
+        const vv = window.visualViewport;
+        uiDebugBadge.textContent = `${Math.round(width)}×${Math.round(height)} · ${density} · vv ${Math.round(vv?.width || document.documentElement.clientWidth)}×${Math.round(vv?.height || document.documentElement.clientHeight)} · DPR ${devicePixelRatio} · ${window.CODEMASTER_BUILD_ID}`;
+      }
+      window.CodeMasterGame?.scale?.refresh?.();
+    };
+    const scheduleResponsiveUi = () => requestAnimationFrame(updateResponsiveUi);
+    window.refreshCodeMasterUi = scheduleResponsiveUi;
+    new ResizeObserver(scheduleResponsiveUi).observe(gameContainer);
+    addEventListener('resize', scheduleResponsiveUi, { passive: true });
+    addEventListener('orientationchange', () => { try { scrollTo(0, 1); } catch {} scheduleResponsiveUi(); }, { passive: true });
+    document.addEventListener('fullscreenchange', scheduleResponsiveUi);
+    visualViewport?.addEventListener('resize', scheduleResponsiveUi, { passive: true });
+    visualViewport?.addEventListener('scroll', scheduleResponsiveUi, { passive: true });
+    new MutationObserver(scheduleResponsiveUi).observe(document.querySelector('#game-shell'), { attributes:true, attributeFilter:['hidden'] });
+    gameHint?.querySelector('button')?.addEventListener('click', () => { try { localStorage.setItem('codemaster-view-hint-dismissed', '1'); } catch {} gameHint.hidden = true; });
+    updateResponsiveUi();
+  </script>
   <script type="module">
     // Preserve auth callback parameters until Supabase has exchanged them for a session.
     window.CODEMASTER_DEBUG = new URLSearchParams(location.search).get('debug') === '1';
@@ -111,7 +165,7 @@
     document.querySelector('#auth-screen').hidden = true;
     document.querySelector('#landing').hidden = false;
     try {
-      await import('./src/auth-page.js?v=20261212.1');
+      await import('./src/auth-page.js?v=20261224151220');
     } catch (error) {
       console.error('Could not load the login page:', error);
       const screen = document.querySelector('#auth-screen');
@@ -144,22 +198,13 @@
   <script>
     const fullscreen=document.querySelector('#fullscreen-toggle'),shell=document.querySelector('#game-shell');
     if(!document.fullscreenEnabled)fullscreen.hidden=true;
-    fullscreen.addEventListener('click',async event=>{event.preventDefault();event.currentTarget.blur();try{if(!document.fullscreenElement)await document.querySelector('#game-container').requestFullscreen?.();else await document.exitFullscreen?.();}catch(error){console.warn('Fullscreen could not be changed:',error);}});
-    const viewHint=document.querySelector('#game-view-hint');
-    const refreshViewHint=()=>{
-      let dismissed=false;try{dismissed=sessionStorage.getItem('codemaster-view-hint-dismissed')==='1';}catch{}
-      const aspect=innerWidth/Math.max(innerHeight,1),scale=Math.min(innerWidth/1280,innerHeight/720);
-      viewHint.hidden=!!shell.hidden||!!document.fullscreenElement||dismissed||!(aspect<1.15&&scale<.8);
-    };
-    viewHint.querySelector('button').addEventListener('click',()=>{try{sessionStorage.setItem('codemaster-view-hint-dismissed','1');}catch{}viewHint.hidden=true;});
-    addEventListener('resize',refreshViewHint);document.addEventListener('fullscreenchange',refreshViewHint);
-    new MutationObserver(refreshViewHint).observe(shell,{attributes:true,attributeFilter:['hidden']});refreshViewHint();
-    const refreshGameScale=()=>window.CodeMasterGame?.scale?.refresh?.();
+    fullscreen.addEventListener('click',async event=>{event.preventDefault();event.currentTarget.blur();try{if(!document.fullscreenElement)await document.querySelector('#stage-rotator').requestFullscreen?.();else await document.exitFullscreen?.();}catch(error){console.warn('Fullscreen could not be changed:',error);}});
+    const refreshGameScale=()=>window.CodeMasterStage?.refresh?.();
     addEventListener('resize',refreshGameScale,{passive:true});addEventListener('orientationchange',refreshGameScale,{passive:true});
     window.visualViewport?.addEventListener('resize',refreshGameScale,{passive:true});
     document.addEventListener('focusin',event=>{const field=event.target;if(!field?.matches?.('input,textarea,select,[contenteditable="true"]'))return;setTimeout(()=>{if(field.isConnected)field.scrollIntoView({block:'center',behavior:'smooth'});},350);},true);
     window.visualViewport?.addEventListener('resize',()=>{const field=document.activeElement;if(field?.matches?.('input,textarea,select,[contenteditable="true"]'))field.scrollIntoView({block:'center',behavior:'smooth'});},{passive:true});
   </script>
-  <script type="module" src="src/public-leaderboard.js?v=20261216.1"></script>
+  <script type="module" src="src/public-leaderboard.js?v=20261224151220"></script>
 </body>
 </html>

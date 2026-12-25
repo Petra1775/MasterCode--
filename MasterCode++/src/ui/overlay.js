@@ -11,7 +11,32 @@ export function element(tag, className = '', text = '') {
 export function getOverlayRoot() {
   const root = document.getElementById('ui-root');
   if (!root) throw new Error('Missing #ui-root overlay mount inside #game-container.');
+  ensureOverlayStyles(root);
   return root;
+}
+
+function ensureOverlayStyles(root) {
+  if (getComputedStyle(document.documentElement).getPropertyValue('--cm-css-loaded').trim() === '1') return;
+  if (root.querySelector('[data-cm-css-warning]')) return;
+  const warning = document.createElement('div');
+  warning.dataset.cmCssWarning = '';
+  warning.setAttribute('role', 'status');
+  Object.assign(warning.style, { position:'absolute', inset:'12px 12px auto', zIndex:'99999', boxSizing:'border-box', padding:'12px 16px', border:'2px solid #e0a82e', borderRadius:'10px', background:'#2a1d14', color:'#fff4dc', font:'700 16px Nunito,Arial,sans-serif', textAlign:'center' });
+  warning.textContent = 'Loading the latest version...';
+  root.append(warning);
+  const params = new URLSearchParams(location.search);
+  if (params.get('cm_css_reload') !== '1') {
+    params.set('cm_css_reload', '1'); params.set('cm_css_cache', String(Date.now()));
+    document.querySelectorAll('link[rel="stylesheet"][href]').forEach(link => {
+      const url = new URL(link.href, location.href);
+      if (url.origin === location.origin) { url.searchParams.set('v', params.get('cm_css_cache')); link.href = url.href; }
+    });
+    setTimeout(() => location.replace(`${location.pathname}?${params}${location.hash}`), 100);
+  } else {
+    const reload = document.createElement('button'); reload.type = 'button'; reload.textContent = 'Reload';
+    Object.assign(reload.style, { marginLeft:'12px', minHeight:'40px', padding:'6px 14px', border:'1px solid #e0a82e', borderRadius:'8px', background:'#e0a82e', color:'#2a1d14', font:'800 14px Nunito,Arial,sans-serif' });
+    reload.addEventListener('click', () => location.reload()); warning.append(reload);
+  }
 }
 
 export function panelButton(label, action, variant = 'secondary') {
@@ -74,9 +99,10 @@ export function openPanel(scene, { title, subtitle = '', onClose, closeLabel = '
   root.addEventListener('keyup', stopGameKeyup, true);
   if (reduceMotion()) root.classList.add('cm-overlay--reduced-motion');
   requestAnimationFrame(() => root.focus({ preventScroll: true }));
-  if (window.CODEMASTER_DEBUG) requestAnimationFrame(() => {
+  if (window.CODEMASTER_DEBUG && !window.CodeMasterStage?.shouldRotate?.()) requestAnimationFrame(() => {
     if (!root.isConnected) return;
-    const boxes = [header, body, footer].filter(node => node.children.length).map(node => ({name:node===header?'header':node===body?'body':'footer',rect:node.getBoundingClientRect()}));
+    const localRect = node => ({left:node.offsetLeft,top:node.offsetTop,right:node.offsetLeft+node.offsetWidth,bottom:node.offsetTop+node.offsetHeight});
+    const boxes = [header, body, footer].filter(node => node.children.length).map(node => ({name:node===header?'header':node===body?'body':'footer',rect:localRect(node)}));
     for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
       const a=boxes[i],b=boxes[j];
       if(a.rect.left<b.rect.right&&a.rect.right>b.rect.left&&a.rect.top<b.rect.bottom&&a.rect.bottom>b.rect.top)console.warn(`[overlay layout] ${title}: ${a.name} overlaps ${b.name}`,a.rect,b.rect);
@@ -175,13 +201,14 @@ export function openModal(scene, { title, message = '', detail = '', icon = 'war
   root.addEventListener('click', event => { if (event.target === root && cancelLabel) cancel(); });
   scene.domForm = { node: root, destroy: () => { close(); previousForm?.destroy?.(); if(scene.domForm?.node===previousForm?.node)scene.domForm=null; } };
   requestAnimationFrame(() => (cancelLabel ? focusable()[0] : confirm).focus({ preventScroll: true }));
-  if(window.CODEMASTER_DEBUG)requestAnimationFrame(()=>{
+  if(window.CODEMASTER_DEBUG && !window.CodeMasterStage?.shouldRotate?.())requestAnimationFrame(()=>{
     if(!root.isConnected)return;
-    const rect=dialog.getBoundingClientRect();
-    if(rect.left<0||rect.top<0||rect.right>innerWidth||rect.bottom>innerHeight)console.warn(`[modal layout] ${title}: dialog exceeds viewport`,rect);
-    const nodes=[...dialog.children].filter(node=>node.getBoundingClientRect().width&&node.getBoundingClientRect().height);
+    const rect={left:dialog.offsetLeft,top:dialog.offsetTop,right:dialog.offsetLeft+dialog.offsetWidth,bottom:dialog.offsetTop+dialog.offsetHeight};
+    if(rect.left<0||rect.top<0||rect.right>root.clientWidth||rect.bottom>root.clientHeight)console.warn(`[modal layout] ${title}: dialog exceeds overlay bounds`,rect);
+    const localRect=node=>({left:node.offsetLeft,top:node.offsetTop,right:node.offsetLeft+node.offsetWidth,bottom:node.offsetTop+node.offsetHeight});
+    const nodes=[...dialog.children].filter(node=>node.offsetWidth&&node.offsetHeight);
     for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
-      const a=nodes[i].getBoundingClientRect(),b=nodes[j].getBoundingClientRect();
+      const a=localRect(nodes[i]),b=localRect(nodes[j]);
       if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)console.warn(`[modal layout] ${title}: content blocks overlap`,nodes[i],nodes[j]);
     }
   });

@@ -2,6 +2,7 @@ import { playSfx } from '../audio.js';
 import { CODING_HINT_COST } from '../economy.js';
 import { element, getOverlayRoot, openModal, panelButton } from '../ui/overlay.js';
 import { openClickTheCoin } from '../minigame.js';
+import { applyReward, canBuyHint } from '../gamelogic.js';
 
 const REVEAL_ANSWER_AFTER_WRONG = 3;
 const HINTS = {
@@ -144,7 +145,7 @@ export function startCodingChallenge() {
   this.dialog.add(this.add.image(this.scale.width/2,this.scale.height/2,'ayutthaya_castle_inside').setDisplaySize(this.scale.width,this.scale.height));
   this.dialog.add(this.add.rectangle(this.scale.width/2,this.scale.height/2,this.scale.width,this.scale.height,0x10140f,.35).setInteractive());
   this.domOverlay=document.createElement('div');
-  this.domOverlay.style.cssText='box-sizing:border-box;width:min(700px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:22px;background:#f2dfb8;border:5px solid #4a3020;border-radius:14px;color:#38271d;font-family:Nunito,Arial,Helvetica,sans-serif;box-shadow:0 8px 30px #0009';
+  this.domOverlay.style.cssText='box-sizing:border-box;width:min(700px,calc(var(--ui-w,1280px) - 40px));max-height:calc(var(--ui-h,720px) - 40px);overflow:auto;padding:22px;background:#f2dfb8;border:5px solid #4a3020;border-radius:14px;color:#38271d;font-family:Nunito,Arial,Helvetica,sans-serif;box-shadow:0 8px 30px #0009';
   this.domOverlay.innerHTML=`<h2 style="margin:0 0 10px;text-align:center;font-size:28px">${this.dialogTitle}</h2><p style="margin:0 0 14px;text-align:center;line-height:1.4">${this.dialogText}</p><textarea aria-label="C++ code" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" style="box-sizing:border-box;width:100%;height:240px;padding:14px;background:#201f22;color:#f6e8ca;font:16px Consolas,monospace;border-radius:8px;resize:vertical">#include <iostream>
 using namespace std;
 
@@ -211,9 +212,9 @@ export function challenge() {
     if(!nextLevel){hintArea.append(make('span','cm-code-hint-complete','All hints unlocked'));return;}
     const buy=panelButton(`Hint · ${CODING_HINT_COST} coins`,()=>{},'secondary');buy.classList.add('cm-code-hint-buy');
     const earn=panelButton('Earn coins',()=>openClickTheCoin(this),'secondary');
-    const enough=Number(this.progress.coins||0)>=CODING_HINT_COST;buy.disabled=!enough;
-    if(!enough){buy.title='You need 10 coins to buy the next coding hint.';hintArea.append(buy,earn);}
-    else {buy.onclick=()=>openModal(this,{title:`Buy hint ${nextLevel} of 3?`,message:`This costs ${CODING_HINT_COST} coins. You have ${this.progress.coins||0} coins.`,icon:'coin',confirmLabel:`Buy hint (${CODING_HINT_COST} coins)`,cancelLabel:'Cancel',onConfirm:({close})=>{this.progress.hintsBought||={};this.progress.hintsBought[hintKey(nextLevel)]=true;this.progress.coins=Math.max(0,Number(this.progress.coins||0)-CODING_HINT_COST);this.progress.hintsUsed=(Number(this.progress.hintsUsed)||0)+1;this.save();playSfx(this,'sfx_coin');this.animateCoinChange?.(-CODING_HINT_COST);close();redrawHintControls();showBoughtHint(nextLevel);}});hintArea.append(buy);}
+    const affordability=canBuyHint(this.progress,CODING_HINT_COST),enough=affordability.allowed;buy.disabled=!enough;
+    if(!enough){buy.textContent='Not enough coins';buy.title=affordability.reason;hintArea.append(buy,earn);}
+    else {buy.onclick=()=>openModal(this,{title:`Buy hint ${nextLevel} of 3?`,message:`This costs ${CODING_HINT_COST} coins. You have ${this.progress.coins||0} coins.`,icon:'coin',confirmLabel:`Buy hint (${CODING_HINT_COST} coins)`,cancelLabel:'Cancel',onConfirm:({close})=>{if(!canBuyHint(this.progress,CODING_HINT_COST).allowed)return {keepOpen:true,confirmLabel:'Not enough coins'};this.progress.hintsBought||={};if(!applyReward(this.progress,{key:`hint:${hintKey(nextLevel)}`,coins:-CODING_HINT_COST}))return {keepOpen:true,confirmLabel:'Already purchased'};this.progress.hintsBought[hintKey(nextLevel)]=true;this.progress.hintsUsed=(Number(this.progress.hintsUsed)||0)+1;this.save();playSfx(this,'sfx_coin');this.animateCoinChange?.(-CODING_HINT_COST);close();redrawHintControls();showBoughtHint(nextLevel);}});hintArea.append(buy);}
   };
   redrawHintControls();
 

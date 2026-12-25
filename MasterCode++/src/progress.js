@@ -1,5 +1,7 @@
 import { getSupabase, getSupabaseLoadError } from './supabase.js';
 import { normalizeInventory } from './items.js';
+import { normalizeBadges } from './badges.js';
+import { migrateProgress } from './gamelogic.js';
 
 const LOCAL_KEY_PREFIX = 'codemaster-plus-plus-progress-v1:';
 let saveQueue = Promise.resolve();
@@ -78,17 +80,19 @@ export async function loadProgress() {
 
     const localCopy = readAccountCopy(user.id);
     let cloudCopy = null;
-    const { data, error } = await client.from('game_progress').select('progress').eq('user_id', user.id).maybeSingle();
+    const { data, error } = await client.from('game_progress').select('progress,updated_at').eq('user_id', user.id).maybeSingle();
     if (error) console.warn('Could not load cloud progress:', error.message);
-    if (data?.progress) cloudCopy = data.progress;
-    const progress = { ...freshProgress(), ...newerCopy(localCopy, cloudCopy) };
+    if (data?.progress) cloudCopy = { ...data.progress, _savedAt: data.progress._savedAt || data.updated_at || '' };
+    const progress = migrateProgress({ ...freshProgress(), ...newerCopy(localCopy, cloudCopy) });
     migrateMissionKeys(progress);
     normalizeInventory(progress);
+    normalizeBadges(progress);
     return progress;
 }
 
 export async function saveProgress(progress, { syncCloud = true } = {}) {
     normalizeInventory(progress);
+    normalizeBadges(progress);
     const client = await getSupabase();
     if (!client) return { saved: false, authenticated: false, offline: true };
     const { data: { session } } = await client.auth.getSession();
@@ -128,7 +132,8 @@ export async function signIn(email, password) {
     if (!client) throw new Error(getSupabaseLoadError()
         ? 'Could not load the Supabase login library. Check your internet connection or try another network, then reload the game.'
         : 'Supabase URL or publishable key is missing in src/supabase.js.');
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    const normalizedEmail = String(email ?? '').trim().toLowerCase();
+    const { data, error } = await client.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) throw error;
     return data.user;
 }
@@ -138,7 +143,8 @@ export async function signUp(email, password, fullName) {
     if (!client) throw new Error(getSupabaseLoadError()
         ? 'Could not load the Supabase signup library. Check your internet connection or try another network, then reload the game.'
         : 'Supabase URL or publishable key is missing in src/supabase.js.');
-    const { data, error } = await client.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+    const normalizedEmail = String(email ?? '').trim().toLowerCase();
+    const { data, error } = await client.auth.signUp({ email: normalizedEmail, password, options: { data: { full_name: fullName } } });
     if (error) throw error;
     return data.user;
 }
@@ -146,7 +152,8 @@ export async function signUp(email, password, fullName) {
 export async function resetPassword(email, redirectTo = `${location.origin}${location.pathname}`) {
     const client = await getSupabase();
     if (!client) throw new Error(getSupabaseLoadError()?.message || 'We could not reach the server. Please check your internet connection and try again.');
-    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+    const normalizedEmail = String(email ?? '').trim().toLowerCase();
+    const { error } = await client.auth.resetPasswordForEmail(normalizedEmail, { redirectTo });
     if (error) throw error;
     return true;
 }
@@ -176,7 +183,10 @@ export async function signOut() {
 export async function updateAccount(attributes) {
     const client = await getSupabase();
     if (!client) throw new Error('Sign in to update account details.');
-    const { data, error } = await client.auth.updateUser(attributes);
+    const normalizedAttributes = attributes?.email
+        ? { ...attributes, email: String(attributes.email).trim().toLowerCase() }
+        : attributes;
+    const { data, error } = await client.auth.updateUser(normalizedAttributes);
     if (error) throw error;
     return data.user;
 }

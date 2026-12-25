@@ -20,6 +20,8 @@ export function openClickTheCoin(scene){
   const footer=element('footer','cm-mini-footer');const total=element('strong','','Coins: '+(scene.progress.coins||0)),round=element('span','','This round: +0'),live=element('span','cm-sr-only');live.setAttribute('aria-live','polite');footer.append(total,round,live);
   panel.append(header,chips,timeBar,arena,footer);root.append(panel);getOverlayRoot().append(root);
   let closed=false, phase='ready', score=0,combo=0,roundCoins=0,remaining=MINI_ROUND_SECONDS,countdownElapsed=0,elapsed=0,lastFrame=0,lastSpawn=0,coinSeq=0,active=[],coinPool=[],raf=0,paused=false,paid=false,roundStarted=false,lastAnnouncedBand=0;
+  const miniSounds=new Set();
+  const playMiniSfx=options=>{const sound=playSfx(scene,'sfx_coin',options);if(sound){miniSounds.add(sound);sound.once?.('complete',()=>miniSounds.delete(sound));}return sound;};
   const lifecycle=[];
   const updateTotal=()=>{total.textContent=`Coins: ${scene.progress.coins||0}`;};
   const updateScore=()=>{scoreValue.textContent=String(score);comboValue.textContent=combo>=10?'×3':combo>=5?'×2':'×1';round.textContent=`This round: +${roundCoins}`;const band=Math.floor(score/5);if(band>lastAnnouncedBand){lastAnnouncedBand=band;live.textContent=`Score ${score}`;}};
@@ -45,7 +47,7 @@ export function openClickTheCoin(scene){
   const collect=item=>{
     if(phase!=='playing'||!active.includes(item))return;
     active=active.filter(coin=>coin!==item);releaseCoin(item);combo++;const multiplier=combo>=10?3:combo>=5?2:1;score+=item.value*multiplier;
-    popNumber(item,item.value*multiplier);sparkle(item);playSfx(scene,'sfx_coin',{rate:Math.min(1.8,1+combo*.035)});
+    popNumber(item,item.value*multiplier);sparkle(item);playMiniSfx({rate:Math.min(1.8,1+combo*.035)});
     comboValue.parentElement.classList.remove('is-pulsing');void comboValue.parentElement.offsetWidth;comboValue.parentElement.classList.add('is-pulsing');updateScore();
   };
   const miss=item=>{active=active.filter(coin=>coin!==item);releaseCoin(item);combo=0;updateScore();};
@@ -55,7 +57,7 @@ export function openClickTheCoin(scene){
     if(phase!=='playing'||paid)return;paid=true;phase='result';clearCoins();
     const earned=Math.min(MINI_MAX_COINS_PER_ROUND,Math.floor(score/MINI_CLICKS_PER_COIN));roundCoins=earned;
     const oldBest=Number(scene.progress.miniBest)||0,isBest=score>oldBest;scene.progress.miniBest=Math.max(oldBest,score);scene.progress.miniRounds=(Number(scene.progress.miniRounds)||0)+1;scene.progress.coins=(Number(scene.progress.coins)||0)+earned;
-    updateTotal();updateScore();bestValue.textContent=String(scene.progress.miniBest);scene.save();if(earned){scene.animateCoinChange?.(earned);playSfx(scene,'sfx_coin');}
+    updateTotal();updateScore();bestValue.textContent=String(scene.progress.miniBest);scene.save();if(earned){scene.animateCoinChange?.(earned);playMiniSfx();}
     const progressPanel=previous?.node;
     const savedCoins=progressPanel?.querySelector('[data-progress-stat="coins"] .cm-stat__value');if(savedCoins)savedCoins.textContent=String(scene.progress.coins);
     const savedBest=progressPanel?.querySelector('[data-progress-stat="mini-best"] .cm-stat__value');if(savedBest)savedBest.textContent=String(scene.progress.miniBest);
@@ -113,7 +115,7 @@ export function openClickTheCoin(scene){
   };
   const onPointerDown=e=>{if(e.target===root)e.stopPropagation();};
   const closeMini=(keepCoins=true,restoreFocus=true)=>{
-    if(closed)return;closed=true;cancelAnimationFrame(raf);clearCoins();lifecycle.forEach(([target,type,handler,opts])=>target.removeEventListener(type,handler,opts));
+    if(closed)return;closed=true;cancelAnimationFrame(raf);clearCoins();miniSounds.forEach(sound=>sound.stop?.());miniSounds.clear();lifecycle.forEach(([target,type,handler,opts])=>target.removeEventListener(type,handler,opts));
     root.removeEventListener('keydown',onKey,true);root.removeEventListener('keyup',stopKey,true);root.removeEventListener('keypress',stopKey,true);root.removeEventListener('pointerdown',onPointerDown,true);root.remove();
     coinPool.forEach(node=>{if(node._miniPointerHandler)node.removeEventListener('pointerdown',node._miniPointerHandler);node._miniPointerHandler=null;});
     if(scene.domForm?.node===root)scene.domForm=previous||null;
@@ -125,14 +127,15 @@ export function openClickTheCoin(scene){
   root.addEventListener('keydown',onKey,true);root.addEventListener('keyup',stopKey,true);root.addEventListener('keypress',stopKey,true);root.addEventListener('pointerdown',onPointerDown,true);
   lifecycle.push([document,'visibilitychange',onVisibility]);lifecycle.push([window,'blur',onBlur]);lifecycle.push([window,'focus',onFocus]);lifecycle.forEach(([target,type,handler])=>target.addEventListener(type,handler));
   showReady();scene.domForm={node:root,destroy:()=>{closeMini(false,false);previous?.destroy?.();}};updateTotal();raf=requestAnimationFrame(frame);root.focus({preventScroll:true});
-  if(window.CODEMASTER_DEBUG)checkMiniLayout(root,arena);
+  if(window.CODEMASTER_DEBUG && !window.CodeMasterStage?.shouldRotate?.())checkMiniLayout(root,arena);
   return {root,close:requestClose};
 }
 
 function checkMiniLayout(root,arena){
-  const panel=root.querySelector('.cm-mini-panel'),rect=panel.getBoundingClientRect(),game=arena.getBoundingClientRect();
-  if(rect.left<0||rect.right>innerWidth||rect.top<0||rect.bottom>innerHeight)console.warn('[Click the Coin] panel exceeds viewport',rect);
-  if(game.width>720.5||Math.abs(game.width/game.height-16/9)>.03)console.warn('[Click the Coin] arena aspect ratio/layout issue',game);
+  const panel=root.querySelector('.cm-mini-panel'),rect={left:panel.offsetLeft,top:panel.offsetTop,right:panel.offsetLeft+panel.offsetWidth,bottom:panel.offsetTop+panel.offsetHeight};
+  if(rect.left<0||rect.right>root.clientWidth||rect.top<0||rect.bottom>root.clientHeight)console.warn('[Click the Coin] panel exceeds overlay bounds',rect);
+  if(arena.clientWidth>720.5||Math.abs(arena.clientWidth/arena.clientHeight-16/9)>.03)console.warn('[Click the Coin] arena aspect ratio/layout issue',{width:arena.clientWidth,height:arena.clientHeight});
   const children=[...panel.children].filter(node=>getComputedStyle(node).display!=='none');
-  for(let i=0;i<children.length;i++)for(let j=i+1;j<children.length;j++){const a=children[i].getBoundingClientRect(),b=children[j].getBoundingClientRect();if(a.width&&b.width&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)console.warn('[Click the Coin] layout overlap',children[i],children[j]);}
+  const localRect=node=>({left:node.offsetLeft,top:node.offsetTop,right:node.offsetLeft+node.offsetWidth,bottom:node.offsetTop+node.offsetHeight});
+  for(let i=0;i<children.length;i++)for(let j=i+1;j<children.length;j++){const a=localRect(children[i]),b=localRect(children[j]);if(children[i].offsetWidth&&children[j].offsetWidth&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)console.warn('[Click the Coin] layout overlap',children[i],children[j]);}
 }

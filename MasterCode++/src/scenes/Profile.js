@@ -2,6 +2,7 @@ import { element, iconSvg, openPanel, panelButton } from '../ui/overlay.js';
 import { openClickTheCoin } from '../minigame.js';
 import { BADGES, isEarned } from '../badges.js';
 import { ITEMS, hasItem, normalizeItemName } from '../items.js';
+import { getRotationMode, isPhone, setRotationMode } from '../rotate.js';
 
 const FALLBACK_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#d5ae58" stroke="#78562e" stroke-width="4"/><path d="M32 10 48 32 32 54 16 32Z" fill="#fff1c9" stroke="#78562e" stroke-width="3"/><path d="M16 32h32M32 10v44" fill="none" stroke="#ad833d" stroke-width="2"/></svg>')}`;
 
@@ -175,4 +176,43 @@ export function drawProfile(scene) {
     });
     fields.append(panelButton('Delete Account', () => scene.deleteAccount(), 'danger'));
     layout.append(photo, fields); panel.body.append(layout);
+    if (isPhone()) {
+        const display = element('section', 'cm-panel-section cm-display-settings');
+        display.append(element('h2', '', 'Display'));
+        display.append(element('p', 'cm-muted', 'Rotate the game stage when your phone is upright.'));
+        const row = element('div', 'cm-profile-row');
+        const copy = element('div'); copy.append(element('strong', '', 'Rotate screen when the phone is upright'));
+        const status = element('p', '', 'Auto');
+        copy.append(status);
+        const select = element('select', 'cm-rotate-setting');
+        for (const value of ['Auto', 'Off']) { const option = element('option', '', value); option.value = value; select.append(option); }
+        const saved = scene.progress.displaySettings?.rotateMode || getRotationMode();
+        select.value = saved === 'Off' ? 'Off' : 'Auto';
+        status.textContent = `Current setting: ${select.value}`;
+        select.setAttribute('aria-label', 'Rotate screen when the phone is upright');
+        select.addEventListener('change', () => {
+            const value = setRotationMode(select.value);
+            scene.progress.displaySettings ||= {};
+            scene.progress.displaySettings.rotateMode = value;
+            status.textContent = `Current setting: ${value}`;
+            scene.save();
+        });
+        row.append(copy, select); display.append(row); panel.body.append(display);
+        const controllerRow = element('div', 'cm-profile-row');
+        const controllerCopy = element('div');
+        controllerCopy.append(element('strong', '', 'Controller position'), element('p', '', 'Choose which side holds the D-pad.'));
+        const controllerSelect = element('select', 'cm-rotate-setting');
+        for (const value of ['Right-handed', 'Left-handed']) { const option = element('option', '', value); option.value = value; controllerSelect.append(option); }
+        let controllerPosition = scene.progress.displaySettings?.controllerPosition;
+        try { controllerPosition = controllerPosition || localStorage.getItem('codemaster-controller-position'); } catch {}
+        controllerSelect.value = controllerPosition === 'Left-handed' ? 'Left-handed' : 'Right-handed';
+        controllerSelect.setAttribute('aria-label', 'Controller position');
+        controllerSelect.addEventListener('change', () => {
+            scene.progress.displaySettings ||= {};
+            scene.progress.displaySettings.controllerPosition = controllerSelect.value;
+            try { localStorage.setItem('codemaster-controller-position', controllerSelect.value); } catch {}
+            scene.save();
+        });
+        controllerRow.append(controllerCopy, controllerSelect); display.append(controllerRow);
+    }
 }

@@ -144,8 +144,7 @@ function metric(label, value, suffix) {
 }
 
 export function drawBadge(x, y, label, earned) {
-    const legacyBadge = ['P','o','i','n','t','e','r',' ','A','d','e','p','t'].join('');
-    const badgeKey = ({ 'First Steps': 'badge_firststep', 'Function Adept': 'badge_pointeradept', [legacyBadge]: 'badge_pointeradept', Explorer: 'badge_explorer', Rescuer: 'badge_rescuer' })[label];
+    const badgeKey = ({ 'First Steps': 'badge_firststep', 'Functions High Skill': 'badge_pointeradept', Explorer: 'badge_explorer', Rescuer: 'badge_rescuer' })[label];
     if (badgeKey && this.textures.exists(badgeKey)) {
         const icon = this.add.image(x, y, badgeKey).setDisplaySize(48, 48);
         if (!earned) icon.setTint(0x777777).setAlpha(.72);

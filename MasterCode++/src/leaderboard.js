@@ -79,7 +79,7 @@ export function finishRun({ xp = 0, coins = 0, hearts = 0 } = {}) {
     return rpc('finish_run', { p_xp: xp, p_coins: coins, p_hearts: hearts });
 }
 export function fetchLeaderboardTop(limit = 20, period = 'all', { refresh = false } = {}) {
-    const count = Math.max(1, Math.min(100, Number(limit) || 20));
+    const count = Math.max(1, Math.min(20, Number(limit) || 20));
     const selectedPeriod = period === 'week' ? 'week' : 'all';
     // Both the home preview and full overlay use this one RPC contract. Asking for
     // 100 rows from the home card previously made it use the separate all-player view.

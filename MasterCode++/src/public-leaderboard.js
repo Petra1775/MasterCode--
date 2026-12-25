@@ -36,13 +36,15 @@ function makeEntry(row, rank) {
   entry.className = 'public-podium__entry public-podium__entry--' + rank;
   if (!row) {
     entry.classList.add('is-placeholder');
+    const numeral = document.createElement('span'); numeral.className = 'public-podium__rank'; numeral.textContent = String(rank);
     const name = document.createElement('strong'); name.className = 'public-podium__name'; name.textContent = 'No finisher yet';
-    entry.append(name);
+    entry.append(numeral, name);
     return entry;
   }
+  const numeral = document.createElement('span'); numeral.className = 'public-podium__rank'; numeral.textContent = String(rank);
   const name = document.createElement('strong'); name.className = 'public-podium__name'; name.textContent = String(row.out_name || 'Player'); name.title = name.textContent;
   const time = document.createElement('span'); time.className = 'public-podium__time'; time.textContent = formatTime(row.out_seconds);
-  entry.append(name, time);
+  entry.append(numeral, name, time);
   return entry;
 }
 function render(rows) {

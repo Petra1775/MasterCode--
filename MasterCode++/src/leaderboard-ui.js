@@ -1,5 +1,5 @@
 import { fetchLeaderboardTop, getMyRank } from './leaderboard.js';
-import { element, iconSvg, openPanel, panelButton } from './ui/overlay.js';
+import { element, openPanel, panelButton } from './ui/overlay.js';
 
 function formatTime(value) {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
@@ -15,52 +15,25 @@ function relativeDate(value) {
   const months = Math.floor(days / 30);
   return `Finished ${months} ${months === 1 ? 'month' : 'months'} ago`;
 }
-function initials(name) {
-  const parts = String(name || 'Player').trim().split(/\s+/).filter(Boolean);
-  return (parts.length > 1 ? parts[0][0] + parts.at(-1)[0] : parts[0]?.slice(0, 2) || 'P').toUpperCase();
-}
-function colorFor(name) {
-  let hash = 0;
-  for (const character of String(name || 'Player')) hash = ((hash << 5) - hash + character.charCodeAt(0)) | 0;
-  const palette = ['#446b58', '#5b6388', '#865640', '#557783', '#765982', '#7d6a3e'];
-  return palette[Math.abs(hash) % palette.length];
-}
-function avatar(name, large = false) {
-  const node = element('span', `cm-lb-avatar${large ? ' cm-lb-avatar--large' : ''}`, initials(name));
-  node.style.backgroundColor = colorFor(name);
-  node.setAttribute('aria-hidden', 'true');
-  return node;
-}
-function crownSvg() {
-  const crown = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  crown.setAttribute('viewBox', '0 0 48 36'); crown.setAttribute('aria-label', 'Champion');
-  crown.classList.add('cm-lb-crown');
-  crown.innerHTML = '<path d="M5 27 2 9l12 8 10-14 10 14 12-8-3 18H5Z" fill="#e0a82e" stroke="#72501d" stroke-width="2" stroke-linejoin="round"/><path d="M7 30h34v4H7z" fill="#bc8320" stroke="#72501d" stroke-width="1.5"/><circle cx="3" cy="7" r="2" fill="#fff0ba"/><circle cx="24" cy="2" r="2" fill="#fff0ba"/><circle cx="45" cy="7" r="2" fill="#fff0ba"/>';
-  return crown;
-}
 function medal(rank) {
-  const tones = { 1: 'gold', 2: 'silver', 3: 'bronze' };
-  return element('span', `cm-lb-medal cm-lb-medal--${tones[rank] || 'neutral'}`, String(rank));
+  return element('span', `cm-lb-rank-chip cm-lb-rank-chip--${rank}`, String(rank));
 }
 function hearts(row, compactRow = false) {
-  const node = element('span', `cm-lb-hearts${compactRow ? ' cm-lb-row-hearts' : ''}`);
-  node.append(iconSvg('heart'), document.createTextNode(String(Math.max(0, Number(row.out_hearts) || 0))));
-  return node;
+  return element('span', `cm-lb-hearts${compactRow ? ' cm-lb-row-hearts' : ''}`, `♥ ${Math.max(0, Number(row.out_hearts) || 0)}`);
 }
 function podiumCard(row, rank) {
   const card = element('article', `cm-lb-podium-card cm-lb-podium-card--${rank}${row?.out_is_me ? ' is-me' : ''}${row ? '' : ' is-placeholder'}`);
   if (!row) {
-    card.append(medal(rank), avatar('Champion', rank === 1), element('strong', 'cm-lb-podium-name', '?'), element('span', 'cm-lb-placeholder-copy', 'Be the next champion'));
+    card.append(medal(rank), element('strong', 'cm-lb-podium-name', '?'), element('span', 'cm-lb-placeholder-copy', 'Be the next champion'));
     return card;
   }
-  if (rank === 1) card.append(crownSvg());
-  card.append(medal(rank), avatar(row.out_name, rank === 1), element('strong', 'cm-lb-podium-name', String(row.out_name || 'Player')), element('span', 'cm-lb-podium-time', formatTime(row.out_seconds)), hearts(row));
+  card.append(medal(rank), element('strong', 'cm-lb-podium-name', String(row.out_name || 'Player')), element('span', 'cm-lb-podium-time', formatTime(row.out_seconds)), hearts(row));
   if (row.out_is_me) card.append(element('span', 'cm-lb-you-chip', 'YOU'));
   return card;
 }
 function rankingRow(row, rank) {
   const item = element('article', `cm-lb-row${row.out_is_me ? ' is-me' : ''}`);
-  item.append(element('span', 'cm-lb-rank', `#${rank}`), avatar(row.out_name), element('strong', 'cm-lb-name', String(row.out_name || 'Player')), element('span', 'cm-lb-time', formatTime(row.out_seconds)), hearts(row, true), element('span', 'cm-lb-xp', `${Math.max(0, Number(row.out_xp) || 0)} XP`), element('time', 'cm-lb-date', relativeDate(row.out_finished_at)));
+  item.append(element('span', `cm-lb-rank-chip cm-lb-rank-chip--${rank}`, String(rank)), element('strong', 'cm-lb-name', String(row.out_name || 'Player')), element('span', 'cm-lb-time', formatTime(row.out_seconds)), hearts(row, true), element('span', 'cm-lb-xp', `${Math.max(0, Number(row.out_xp) || 0)} XP`), element('time', 'cm-lb-date', relativeDate(row.out_finished_at)));
   if (row.out_is_me) item.append(element('span', 'cm-lb-you-chip', 'YOU'));
   item.title = `${row.out_name || 'Player'} · ${formatTime(row.out_seconds)}`;
   return item;
@@ -94,7 +67,8 @@ export function openLeaderboard(scene, { onClose } = {}) {
   tabs.append(allTab, weekTab);
   const refresh = panelButton('↻', () => load(period, true), 'secondary');
   refresh.classList.add('cm-lb-refresh'); refresh.setAttribute('aria-label', 'Refresh leaderboard'); refresh.title = 'Refresh leaderboard';
-  controls.append(tabs, refresh);
+  const weekCountdown=element('p','cm-lb-week-countdown','');weekCountdown.hidden=true;
+  controls.append(tabs, weekCountdown, refresh);
   const status = element('p', 'cm-lb-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const body = element('div', 'cm-lb-content');
   const bestBar = element('div', 'cm-lb-bestbar');
@@ -131,10 +105,7 @@ export function openLeaderboard(scene, { onClose } = {}) {
     body.append(podium);
     if (!rows.length) {
       const empty = element('div', 'cm-lb-empty');
-      const emblem = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      emblem.setAttribute('viewBox', '0 0 100 78'); emblem.setAttribute('aria-hidden', 'true');
-      emblem.innerHTML = '<path d="M18 59h64v10H18zM25 48h50v9H25zM33 29h34v18H33zM21 25l15 9 14-25 14 25 15-9-5 23H27z" fill="#d3a648" stroke="#79572e" stroke-width="3"/><path d="M42 78h16" stroke="#79572e" stroke-width="4" stroke-linecap="round"/>';
-      empty.append(emblem, element('p', '', 'No finishers yet. Be the first!'));
+      empty.append(element('p', '', period==='week'?'No finishers this week yet. Be the first!':'No finishers yet. Be the first!'));
       body.append(empty); return;
     }
     const rankedRows = rows.slice(3);
@@ -149,19 +120,41 @@ export function openLeaderboard(scene, { onClose } = {}) {
     const id = ++requestId;
     allTab.classList.toggle('is-selected', period === 'all'); allTab.setAttribute('aria-pressed', String(period === 'all'));
     weekTab.classList.toggle('is-selected', period === 'week'); weekTab.setAttribute('aria-pressed', String(period === 'week'));
+    weekCountdown.hidden=period!=='week';
+    updateWeekCountdown();
     status.textContent = '';
     body.replaceChildren(skeletonRows());
     refresh.disabled = true;
     // Request the viewer's rank separately. A rank failure or empty result must
     // never prevent the public list from rendering.
     getMyRank(period, force).then(result => { if (alive(id)) updateBest(result); }).catch(() => { if (alive(id)) updateBest(null); });
-    const boardResult = await fetchLeaderboardTop(100, period, { refresh: force });
+    const boardResult = await fetchLeaderboardTop(20, period, { refresh: force });
     if (!alive(id)) return;
     refresh.disabled = false;
     if (boardResult.error) { showError(boardResult.error); return; }
     const rows = Array.isArray(boardResult.data) ? boardResult.data.slice().sort((a, b) => Number(a.out_seconds) - Number(b.out_seconds) || String(a.out_finished_at || '').localeCompare(String(b.out_finished_at || ''))) : [];
     render(rows);
   }
+  function updateWeekCountdown(){
+    if(weekCountdown.hidden)return;
+    const now=new Date();
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(now);
+    const value=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+    const dayIndex={Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6,Sun:7}[value.weekday]||1;
+    const daysUntilMonday=8-dayIndex;
+    const targetLocal=Date.UTC(Number(value.year),Number(value.month)-1,Number(value.day)+daysUntilMonday,0,0,0)-8*60*60*1000;
+    const seconds=Math.max(0,Math.floor((targetLocal-now.getTime())/1000));
+    const days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600),minutes=Math.floor((seconds%3600)/60);
+    weekCountdown.textContent=`Resets in ${days} d ${hours} h ${minutes} min (Malaysia time)`;
+  }
+  const countdownTimer=setInterval(()=>{
+    if(!panel.root.isConnected){clearInterval(countdownTimer);countdownObserver.disconnect();return;}
+    updateWeekCountdown();
+  },60_000);
+  const countdownObserver=new MutationObserver(()=>{
+    if(!panel.root.isConnected){clearInterval(countdownTimer);countdownObserver.disconnect();}
+  });
+  countdownObserver.observe(panel.root.parentNode,{childList:true});
   load('all');
   return panel;
 }
