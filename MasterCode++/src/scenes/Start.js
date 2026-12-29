@@ -76,6 +76,7 @@ export class Start extends Phaser.Scene {
     this.load.on('progress',this.assetProgressHandler);
   }
   renderScreen(screen){
+    this.clearHomeLeaderboardCard();
     this.ui.removeAll(true);this.ui=this.add.container(0,0);this.loadingTarget=null;
     this.bg.setFillStyle(screen===18?0x351d27:[12,13,14,20,26,30].includes(screen)?0x69492f:[16,17,19,21,22,23,24,25].includes(screen)?0x568451:0x27443e);
     this.drawScreenBackground(screen);
@@ -416,7 +417,7 @@ export class Start extends Phaser.Scene {
     this.screen=target;
     if(rememberScreen(this.progress,this.screen))this.save();
     this.domForm?.destroy();this.domForm=null;this.syncKeyboardAfterDomClose?.();if(!this.isTextEntryFocused())this.restoreGameKeyboard();this.confirmAction=null;this.timer?.remove();this.timer=null;this.challengeTimer?.remove();this.challengeTimer=null;this.mapArrivalTimer?.remove();this.mapArrivalTimer=null;
-    this.ui.removeAll(true);this.ui=this.add.container(0,0);this.muteIcon=null;this.muteButton=null;this.muteBackground=null;this.move=null;this.actor=null;this.dialogOpen=false;this.domForm=null;
+    this.clearHomeLeaderboardCard();this.ui.removeAll(true);this.ui=this.add.container(0,0);this.muteIcon=null;this.muteButton=null;this.muteBackground=null;this.move=null;this.actor=null;this.dialogOpen=false;this.domForm=null;
     const s=this.screen,keys=SCREEN_ASSETS[s]||[];
     this.releaseUnusedTextures(keys);
     const missing=keys.some(key=>ASSET_FILES[key]&&!this.textures.exists(key));
@@ -538,8 +539,7 @@ export class Start extends Phaser.Scene {
   avatar(x,y,scale=1){let c=this.add.container(x,y);c.add(this.add.ellipse(0,48*scale,42*scale,14*scale,0x201710,.42));if(this.textures.exists('mc_idle'))c.add(this.add.image(0,0,'mc_idle').setDisplaySize(68*scale,128*scale));else c.add([this.add.circle(0,-8*scale,16*scale,0xf0c79a),this.add.rectangle(0,24*scale,32*scale,44*scale,0x8e3434)]);this.ui.add(c);return c;}
   npc(x,y,name,color=0x355276){const key=name==='Hulubalang'?'hulubalang':name==='King Narai'?'King_Narai1':null;let a;if(key&&this.textures.exists(key)){a=this.add.container(x,y);a.add(this.add.image(0,0,key).setDisplaySize(128,210));this.ui.add(a);}else a=this.avatar(x,y,1.2);this.text(x,y+78,name,16,'#fff1d2',{backgroundColor:'#30251f',padding:{x:7,y:4}}).setOrigin(.5);return a;}
   home(){
-    const oldLeaderboardCards=(this.ui?.list||[]).filter(item=>item.name==='home-leaderboard-card');
-    for(const oldCard of oldLeaderboardCards)this.ui.remove(oldCard,true);
+    this.clearHomeLeaderboardCard();
     this.scenery();
     const shade=this.add.graphics();
     for(let i=0;i<10;i++)shade.fillStyle(0x2a1d14,.55*(1-i/10)).fillRect(i*58,0,58,720);
@@ -639,6 +639,23 @@ export class Start extends Phaser.Scene {
       console.info('[home] named leaderboard cards',count);
       if(count!==1)console.warn('[home] expected exactly one leaderboard card, found',count);
     }
+  }
+  clearHomeLeaderboardCard(){
+    let removed=0;const visited=new Set();
+    const visit=parent=>{
+      if(!parent||visited.has(parent))return;visited.add(parent);
+      for(const child of [...(parent.list||[])]){
+        if(child?.name==='home-leaderboard-card'){child.setVisible(false);if(typeof parent.remove==='function')parent.remove(child,true);else child.destroy?.();removed++;}
+        else visit(child);
+      }
+    };
+    visit(this.ui);
+    for(const child of [...(this.children?.list||[])]){
+      if(child?.name==='home-leaderboard-card'){child.setVisible(false);child.destroy?.();removed++;}
+      else visit(child);
+    }
+    if(removed&&window.CODEMASTER_DEBUG)console.info('[home] removed stale leaderboard cards',removed);
+    return removed;
   }
   drawHomeLeaderboardCard(rect, compact=false){
     const height=Math.max(52,Math.min(120,rect.height));
