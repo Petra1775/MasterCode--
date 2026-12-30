@@ -200,15 +200,44 @@ export async function currentUser() {
 
 export async function deleteCurrentAccount() {
     const client = await getSupabase();
-    if (!client) throw new Error('Account service is unavailable.');
-    const { data: { session } } = await client.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error('Please log in again and try once more.');
-    const { error } = await client.rpc('delete_my_account');
-    if (error) throw error;
-    try { localStorage.removeItem(accountStorageKey(user.id)); } catch {}
-    const authStorageKey = client.auth.storageKey;
-    try { await client.auth.signOut({ scope: 'local' }); } catch {}
-    try { if (authStorageKey) localStorage.removeItem(authStorageKey); } catch {}
+
+    if (!client) {
+        throw new Error('Account service is unavailable.');
+    }
+
+    const { data: { session }, error: sessionError } =
+        await client.auth.getSession();
+
+    if (sessionError || !session?.access_token) {
+        throw new Error('Please log in again and try once more.');
+    }
+
+    const user = session.user;
+
+    const { data, error } = await client.functions.invoke(
+        'delete-account',
+        {
+            headers: {
+                Authorization: `Bearer ${session.access_token}`
+            }
+        }
+    );
+
+    if (error) {
+        throw error;
+    }
+
+    if (!data?.success) {
+        throw new Error(data?.error || 'Account deletion failed.');
+    }
+
+    try {
+        localStorage.removeItem(accountStorageKey(user.id));
+    } catch {}
+
+    try {
+        await client.auth.signOut({ scope: 'local' });
+    } catch {}
+
     return true;
 }

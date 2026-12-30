@@ -1,0 +1,18 @@
+
+# Dependencies
+node_modules/
+
+# Supabase temporary files
+supabase/.temp/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Local settings
+.vscode/
+settings.json
+
+# Deno cache
+.deno/

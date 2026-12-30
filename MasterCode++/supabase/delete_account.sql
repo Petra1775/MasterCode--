@@ -6,6 +6,7 @@ returns void
 language plpgsql
 security definer
 set search_path = public, auth
+
 as $$
 begin
   if auth.uid() is null then
