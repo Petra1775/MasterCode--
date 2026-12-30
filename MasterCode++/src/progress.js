@@ -226,8 +226,10 @@ export async function deleteCurrentAccount() {
     );
 
     if (error) {
-        throw error;
-    }
+    console.error('Delete Account Error:', error);
+    console.error('Error Context:', error.context);
+    throw error;
+}
 
     if (!data?.success) {
         throw new Error(data?.error || 'Account deletion failed.');
