@@ -214,6 +214,8 @@ export async function deleteCurrentAccount() {
 
     const user = session.user;
 
+    console.log('Calling delete-account Edge Function');
+
     const { data, error } = await client.functions.invoke(
         'delete-account',
         {
