@@ -681,6 +681,9 @@ export class Start extends Phaser.Scene {
     const action=this.button(centerX+rect.width/2-101,buttonY,180,buttonHeight,'Open Leaderboard',open,false,0xecd19c,true);
     this.fitText(action.getAt(1),160,Math.min(30,buttonHeight-8),16);
     card.add(action);addHomeHover(action);
+    // Keep the card under the screen UI container so show()/renderScreen()
+    // destroys it with the home screen instead of leaving it above later scenes.
+    this.ui.add(card);
     if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||this.lowPower)card.setAlpha(1);
     else{card.setAlpha(0);card.y=8;this.tweens.add({targets:card,alpha:1,y:0,duration:250,delay:120,ease:'Sine.easeOut'});}
     return card;

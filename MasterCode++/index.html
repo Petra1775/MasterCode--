@@ -17,8 +17,8 @@
   <title>CodeMaster++ — Learn C++ through an adventure</title>
   <link rel="icon" href="thumbnail.png" type="image/png">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="landing.css?v=20270101124955">
-  <link rel="stylesheet" href="src/ui/overlay.css?v=20270101124955">
+  <link rel="stylesheet" href="landing.css?v=20270101131824">
+  <link rel="stylesheet" href="src/ui/overlay.css?v=20270101131824">
 </head>
 <body>
   <div id="auth-screen" class="auth-overlay" role="dialog" aria-modal="true" aria-label="CodeMaster++ account access" hidden>
@@ -103,7 +103,7 @@
     </aside>
   </div>
   <script>
-    window.CODEMASTER_BUILD_ID = '20270101124955';
+    window.CODEMASTER_BUILD_ID = '20270101131824';
     const gameContainer = document.querySelector('#game-container');
     const stageRotator = document.querySelector('#stage-rotator');
     const uiRoot = document.querySelector('#ui-root');
@@ -177,7 +177,7 @@
     document.querySelector('#auth-screen').hidden = true;
     document.querySelector('#landing').hidden = false;
     try {
-      await import('./src/auth-page.js?v=20270101124955');
+      await import('./src/auth-page.js?v=20270101131824');
     } catch (error) {
       console.error('Could not load the login page:', error);
       const screen = document.querySelector('#auth-screen');
@@ -217,7 +217,7 @@
     document.addEventListener('focusin',event=>{const field=event.target;if(!field?.matches?.('input,textarea,select,[contenteditable="true"]'))return;setTimeout(()=>{if(field.isConnected)field.scrollIntoView({block:'center',behavior:'smooth'});},350);},true);
     window.visualViewport?.addEventListener('resize',()=>{const field=document.activeElement;if(field?.matches?.('input,textarea,select,[contenteditable="true"]'))field.scrollIntoView({block:'center',behavior:'smooth'});},{passive:true});
   </script>
-  <script type="module" src="src/public-leaderboard.js?v=20270101124955"></script>
-  <script type="module" src="src/public-player-progress.js?v=20270101124955"></script>
+  <script type="module" src="src/public-leaderboard.js?v=20270101131824"></script>
+  <script type="module" src="src/public-player-progress.js?v=20270101131824"></script>
 </body>
 </html>
