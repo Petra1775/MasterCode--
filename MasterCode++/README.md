@@ -148,7 +148,7 @@ The Congratulations screen shows the official time, rank, and whether the time i
 
 ## Public player progress on the Welcome page
 
-The Welcome page's **Players in Kota Jelasin** list calls `public.public_player_progress(page_no)` and shows up to 20 accounts per page. It returns only a safe username, the first incomplete mission step, and the step number. Names that look like email addresses are replaced with **Player**. It does not expose account IDs or private account fields.
+The Welcome page's **Players in Kota Jelasin** list calls `public.public_player_progress(page_no)` and shows up to 5 accounts per page. It returns only a safe username, the first incomplete mission step, and the step number. Names that look like email addresses are replaced with **Player**. It does not expose account IDs or private account fields.
 
 To install or update it, open `supabase/public_player_progress.sql` in the Supabase SQL Editor and run the whole file as the project owner. The function is read-only and executable by `anon` and `authenticated`; it does not change existing table policies or data. The page uses the public Supabase key to call the function and renders the returned fields as text.
 

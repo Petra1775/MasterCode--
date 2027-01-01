@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 5;
 const body = document.querySelector('#player-progress-rows');
 const status = document.querySelector('#player-progress-status');
 const pageLabel = document.querySelector('#player-progress-page');

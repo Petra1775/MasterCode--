@@ -61,8 +61,8 @@ as $function$
   select safe_username, current_stop, current_step
   from progress_rows
   order by safe_username asc, stable_sort_key asc
-  limit 20
-  offset ((greatest(coalesce($1, 1), 1) - 1) * 20);
+  limit 5
+  offset ((greatest(coalesce($1, 1), 1) - 1) * 5);
 $function$;
 
 comment on function public.public_player_progress(integer) is
@@ -74,7 +74,7 @@ grant execute on function public.public_player_progress(integer) to anon, authen
 notify pgrst, 'reload schema';
 
 -- Verification (run as the project owner in the Supabase SQL Editor):
--- 1. Returns up to 20 players for the first page:
+-- 1. Returns up to 5 players for the first page:
 --    select * from public.public_player_progress(1);
 -- 2. Safe-name privacy check; expected result is 0:
 --    select count(*) from public.public_player_progress(1) as t where t::text like '%@%';
