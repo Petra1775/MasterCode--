@@ -17,8 +17,8 @@
   <title>CodeMaster++ — Learn C++ through an adventure</title>
   <link rel="icon" href="thumbnail.png" type="image/png">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="landing.css?v=20261224151220">
-  <link rel="stylesheet" href="src/ui/overlay.css?v=20261224151220">
+  <link rel="stylesheet" href="landing.css?v=20270101115857">
+  <link rel="stylesheet" href="src/ui/overlay.css?v=20270101115857">
 </head>
 <body>
   <div id="auth-screen" class="auth-overlay" role="dialog" aria-modal="true" aria-label="CodeMaster++ account access" hidden>
@@ -58,6 +58,21 @@
       <p id="public-leaderboard-empty" class="public-leaderboard__empty" hidden>No champions yet. Be the first to rescue Princess Saadong!</p>
       <div class="public-leaderboard__teaser"><p><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg><span>Want to know more? Let's play to unlock the full leaderboard.</span></p><button class="primary-button" type="button" data-start-playing>Let's Play</button></div>
     </section>
+    <section class="player-progress" aria-labelledby="player-progress-title">
+      <header class="player-progress__heading"><p class="eyebrow">ADVENTURE PROGRESS</p><h2 id="player-progress-title">Players in Kota Jelasin</h2><p>See each player's current story step. Only usernames and progress are shown.</p></header>
+      <div class="player-progress__table-wrap">
+        <table class="player-progress__table">
+          <thead><tr><th scope="col">Player</th><th scope="col">Stopped at</th><th scope="col">Progress</th></tr></thead>
+          <tbody id="player-progress-rows"><tr><td colspan="3">Loading player progress…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="player-progress-status" class="player-progress__status" role="status" aria-live="polite"></p>
+      <nav class="player-progress__pages" aria-label="Player list pages">
+        <button id="player-progress-prev" type="button" disabled>← Previous</button>
+        <span id="player-progress-page">Page 1</span>
+        <button id="player-progress-next" type="button" disabled>Next →</button>
+      </nav>
+    </section>
     <section class="content-section" aria-labelledby="features-title">
       <p class="eyebrow section-eyebrow">LEARN BY PLAYING</p><h2 id="features-title">Your learning adventure</h2>
       <div class="feature-grid">
@@ -88,7 +103,7 @@
     </aside>
   </div>
   <script>
-    window.CODEMASTER_BUILD_ID = '20261224151220';
+    window.CODEMASTER_BUILD_ID = '20270101115857';
     const gameContainer = document.querySelector('#game-container');
     const stageRotator = document.querySelector('#stage-rotator');
     const uiRoot = document.querySelector('#ui-root');
@@ -162,7 +177,7 @@
     document.querySelector('#auth-screen').hidden = true;
     document.querySelector('#landing').hidden = false;
     try {
-      await import('./src/auth-page.js?v=20261224151220');
+      await import('./src/auth-page.js?v=20270101115857');
     } catch (error) {
       console.error('Could not load the login page:', error);
       const screen = document.querySelector('#auth-screen');
@@ -202,6 +217,7 @@
     document.addEventListener('focusin',event=>{const field=event.target;if(!field?.matches?.('input,textarea,select,[contenteditable="true"]'))return;setTimeout(()=>{if(field.isConnected)field.scrollIntoView({block:'center',behavior:'smooth'});},350);},true);
     window.visualViewport?.addEventListener('resize',()=>{const field=document.activeElement;if(field?.matches?.('input,textarea,select,[contenteditable="true"]'))field.scrollIntoView({block:'center',behavior:'smooth'});},{passive:true});
   </script>
-  <script type="module" src="src/public-leaderboard.js?v=20261224151220"></script>
+  <script type="module" src="src/public-leaderboard.js?v=20270101115857"></script>
+  <script type="module" src="src/public-player-progress.js?v=20270101115857"></script>
 </body>
 </html>

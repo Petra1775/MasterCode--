@@ -146,6 +146,12 @@ Signed-in players can open the full board from the Home screen, Progress, or by 
 
 The Congratulations screen shows the official time, rank, and whether the time is a new personal best. If a submission fails, use **Retry** or reopen the leaderboard; the game keeps the result pending in the account progress until it can retry.
 
+## Public player progress on the Welcome page
+
+The Welcome page's **Players in Kota Jelasin** list calls `public.public_player_progress(page_no)` and shows up to 20 accounts per page. It returns only a safe username, the first incomplete mission step, and the step number. Names that look like email addresses are replaced with **Player**. It does not expose account IDs or private account fields.
+
+To install or update it, open `supabase/public_player_progress.sql` in the Supabase SQL Editor and run the whole file as the project owner. The function is read-only and executable by `anon` and `authenticated`; it does not change existing table policies or data. The page uses the public Supabase key to call the function and renders the returned fields as text.
+
 ## Password reset setup
 
 1. In the Supabase Dashboard, open **Authentication → URL Configuration**.
