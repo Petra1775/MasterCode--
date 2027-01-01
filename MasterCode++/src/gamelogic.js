@@ -41,7 +41,7 @@ export function canEnter(place, progress = {}) {
   if (screen === 22) return gate(has(progress, 'Kijang'), 'Buy a Kijang before travelling to the harbor.', 16);
   if (screen === 23) return gate(!!progress.ticketPurchased, 'Buy a boat ticket before boarding.', 22);
   if ([24,25].includes(screen)) return gate(!!progress.ticketPurchased && !!progress.completed?.includes('ayutthaya'), 'Sail to Ayutthaya first.', 22);
-  if (screen === 26) return gate(!!progress.ticketPurchased && has(progress, 'Kijang') && has(progress, 'Serunai'), 'Bring the Kijang and Serunai to King Narai.', 25);
+  if (screen === 26) return gate(!!progress.ticketPurchased && (!!progress.kijangGifted || has(progress, 'Kijang')) && has(progress, 'Serunai'), progress.kijangGifted ? 'Bring the Serunai to King Narai.' : 'Bring the Kijang and Serunai to King Narai.', 25);
   if (screen === 27) return gate(!!progress.ticketPurchased && !!progress.kijangGifted && !!progress.completed?.includes('tribute') && has(progress, 'Serunai'), 'Offer the Kijang to King Narai first.', 25);
   if (screen === 28) return gate(!!progress.completed?.includes('serunai'), 'Complete the Serunai challenge first.', 27);
   if (screen === 29) return gate(!!progress.completed?.includes('cucuk'), 'King Narai must faint before you can collect Cucuk Sanggul.', 28);
