@@ -1111,6 +1111,9 @@ export class Start extends Phaser.Scene {
     // Hentikan lagu apabila Raja Narai rebah dan beri Cucuk Sanggul secara automatik.
     this.stopSerunai();
     if(!this.progress.inventory.includes('Cucuk Sanggul'))this.progress.inventory.push('Cucuk Sanggul');
+    // The player receives the item here (screen 28), so unlock the princess
+    // room alongside the Cucuk objective before the door interaction begins.
+    this.progress.princessRoomUnlocked=true;
     this.complete('cucuk');this.save();
     this.hud();this.homeButton();
 
